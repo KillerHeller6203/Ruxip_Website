@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    The hosted service: sign-in, per-user quota, and the LLM relay that holds the
+    API key so the desktop app never has to.
+
+    Zero NuGet packages on purpose. Everything needed is in the shared framework:
+    HMAC and PBKDF2 from System.Security.Cryptography, SMTP from System.Net.Mail,
+    JSON from System.Text.Json. That keeps it trivial to build and audit.
+
+    It references Core so the OpenAI and Anthropic translation is the exact same code
+    the desktop app uses, rather than a second copy that drifts.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>AiWindowsHelper.Server</RootNamespace>
+    <UserSecretsId>ai-windows-helper-server</UserSecretsId>
+    <AssemblyName>Ruxip.Server</AssemblyName>
+    <RuxipCoreProject Condition="'$(RuxipCoreProject)' == ''">$(MSBuildThisFileDirectory)..\..\..\ai-windows-helper\src\AiWindowsHelper.Core\AiWindowsHelper.Core.csproj</RuxipCoreProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Core lives in the desktop app repo next to this one (Projects/ai-windows-helper).
+         Somewhere else? Build with -p:RuxipCoreProject=path\to\AiWindowsHelper.Core.csproj -->
+    <ProjectReference Include="$(RuxipCoreProject)" />
+  </ItemGroup>
+
+</Project>
