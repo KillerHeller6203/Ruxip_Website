@@ -14,7 +14,7 @@ export default function TermsPage() {
             <p>Ruxip is software that changes settings, files and apps on your Windows PC when you ask it to. You need to be at least 13 (or the age of digital consent where you live) and have the right to change the PC you use it on.</p>
 
             <h2>You stay in control</h2>
-            <p>Ruxip shows a plan before changes and asks you to approve anything risky. You are responsible for what you approve. Keep backups of files that matter — Ruxip moves deleted files to the Recycle Bin, but some actions can't be undone and the plan will say so.</p>
+            <p>Ruxip shows a plan before changes and asks you to approve anything risky. You are responsible for what you approve. Keep backups of files that matter. Ruxip moves deleted files to the Recycle Bin, but some actions can't be undone and the plan will say so.</p>
 
             <h2>AI answers can be wrong</h2>
             <p>Ruxip uses AI to understand requests. It can misunderstand, so read plans before approving them. Don't rely on Ruxip for medical, legal or financial decisions.</p>

@@ -9,7 +9,7 @@ import { DownloadButton } from "./download-button";
 export const metadata: Metadata = { title: "Download", description: "Download Ruxip for Windows 10 and 11." };
 
 const steps = [
-  ["Run the installer", "Open RuxipSetup.exe. It installs for your account only — no admin prompt."],
+  ["Run the installer", "Open RuxipSetup.exe. It installs for your account only, with no admin prompt."],
   ["Choose your folders", "Pick which folders Ruxip may work in. You can change this any time in Settings."],
   ["Sign in or bring a key", "Sign in with your email for the free daily allowance, or use your own AI key."],
   ["Ask for something", "Try “turn on dark mode” or “what's using my battery?”. You'll see the plan before anything runs."],

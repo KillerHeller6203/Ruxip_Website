@@ -5,7 +5,7 @@ export const site = {
   name: "Ruxip",
   tagline: "Your Windows, handled.",
   description:
-    "Ruxip is an AI helper that lives on your PC. Ask in plain words and it changes settings, sorts files and fixes small problems — showing you every step first, with undo.",
+    "Ruxip is an AI helper that lives on your PC. Ask in plain words and it changes settings, sorts files and fixes small problems. You see every step first, and you can undo it after.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   // The Ruxip server (accounts, plans, the AI relay). The browser never calls it directly
   // for sign-in: /api/session does, so the token stays in an httpOnly cookie.

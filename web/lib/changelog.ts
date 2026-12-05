@@ -7,7 +7,7 @@ export const changelog: { version: string; date: string; title: string; items: s
     items: [
       "Ask “what does this error say?” and Ruxip reads the window and explains it. Password-looking lines stay on your screen.",
       "About 130 settings from chat, now including touchpad gestures, what the lid and power button do, battery thresholds, dark mode for apps and Windows separately, Storage Sense and AutoPlay.",
-      "Rotate the screen, choose the main screen and turn HDR on — each goes back by itself unless you keep it.",
+      "Rotate the screen, choose the main screen and turn HDR on. Each goes back by itself unless you keep it.",
       "Snap windows to halves and quarters, keep one on top, bring back a window stuck off-screen, minimise everything and bring it back.",
       "Music controls, notification settings per app, a solid background colour and the right graphics card per game.",
       "Zip and unzip, rename photos by the date they were taken, find big files, empty folders and broken shortcuts.",
@@ -19,7 +19,7 @@ export const changelog: { version: string; date: string; title: string; items: s
     date: "5 December 2026",
     title: "Schedules that run after you quit, and memory",
     items: [
-      "Scheduled tasks still run when Ruxip is closed — Windows starts it quietly at the right time.",
+      "Scheduled tasks still run when Ruxip is closed. Windows starts it quietly at the right time.",
       "Bring files back from the Recycle Bin.",
       "Ruxip remembers what you ask it to between chats, encrypted on your PC. See and delete notes in Settings → Memory.",
       "Voice mode: talk to Ruxip and hear the reply.",
@@ -31,7 +31,7 @@ export const changelog: { version: string; date: string; title: string; items: s
     title: "A new look",
     items: [
       "The new four-leaf logo, a Settings window inside the window, and plain line icons.",
-      "Windows notifications for approvals, questions and finished tasks — each with its own switch.",
+      "Windows notifications for approvals, questions and finished tasks, each with its own switch.",
       "Recent actions with filters, and a Help panel with support tickets.",
     ],
   },

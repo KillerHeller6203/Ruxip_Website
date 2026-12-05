@@ -16,7 +16,7 @@ const scenes: Scene[] = [
       { risk: "LOW", text: "Turn on dark mode" },
       { risk: "MEDIUM", text: "Sort 47 files in Downloads into folders" },
     ],
-    done: "Done — dark mode is on and Downloads has 6 tidy folders.",
+    done: "Done. Dark mode is on and Downloads has 6 tidy folders.",
     extra: "tidy",
   },
   {
@@ -27,7 +27,7 @@ const scenes: Scene[] = [
   },
   {
     ask: "Remind me to stretch every hour, 10 to 6",
-    plan: [{ risk: "LOW", text: "Schedule a reminder: every hour, 10:00–18:00" }],
+    plan: [{ risk: "LOW", text: "Schedule a reminder: every hour, 10:00 to 18:00" }],
     done: "Scheduled. It runs even when Ruxip is closed.",
     extra: "schedule",
   },

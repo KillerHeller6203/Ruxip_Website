@@ -14,7 +14,7 @@ const levels = [
 
 const blocks = [
   { icon: Folder, title: "Only the folders you allow", body: "At setup you choose where Ruxip may work. System folders, other people's files and Ruxip's own data are always off limits." },
-  { icon: Shield, title: "No admin rights", body: "Ruxip runs as you. If something needs an administrator, it tells you and opens the right Settings page — it never tries to get round Windows." },
+  { icon: Shield, title: "No admin rights", body: "Ruxip runs as you. If something needs an administrator, it tells you and opens the right Settings page. It never tries to get round Windows." },
   { icon: Lock, title: "Secrets never leave your screen", body: "Wi-Fi passwords, product keys, clipboard history, environment values and lines that look like passwords are shown to you only. The AI never sees them." },
   { icon: History, title: "An encrypted activity log", body: "Every action is written to a log on your PC, encrypted for your Windows account. Look through it, filter it, delete it." },
   { icon: Undo, title: "Undo, and automatic revert", body: "Most changes come with Undo. Screen changes (resolution, rotation, HDR) go back by themselves after 15 seconds unless you keep them." },
@@ -63,7 +63,7 @@ export default function SafetyPage() {
             <div className="card grid gap-8 p-8 md:grid-cols-2 md:p-12">
               <div>
                 <h2 className="t-h2">What goes to the AI</h2>
-                <p className="t-body mt-4">Your request, and the plain results it needs to answer — a setting's name, a list of file names, a short error message. Chats are stored encrypted on your PC, not on our servers.</p>
+                <p className="t-body mt-4">Your request, and the plain results it needs to answer: a setting's name, a list of file names, a short error message. Chats are stored encrypted on your PC, not on our servers.</p>
               </div>
               <div>
                 <h2 className="t-h2">What never does</h2>

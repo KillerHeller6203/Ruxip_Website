@@ -29,7 +29,7 @@ export function Hero() {
 
         <Reveal delay={0.35} className="mt-6 max-w-[620px]">
           <p className="t-lead">
-            Ruxip is an AI helper that lives on your PC. Ask in plain words — it changes settings, sorts files and fixes small
+            Ruxip is an AI helper that lives on your PC. Ask in plain words and it changes settings, sorts files and fixes small
             problems. You see every step first, and you can undo it after.
           </p>
         </Reveal>

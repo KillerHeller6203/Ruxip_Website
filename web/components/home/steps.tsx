@@ -7,7 +7,7 @@ import { Check, Eye, Undo } from "../icons";
 const steps = [
   { icon: Eye, title: "Ask in your words", body: "Type or speak, in any of 35 languages. “Make the text bigger.” “Clean up my desktop.” No menus to hunt through." },
   { icon: Check, title: "See the plan, then approve", body: "Ruxip shows exactly what it will do, how risky each step is, and asks before anything that changes your PC." },
-  { icon: Undo, title: "Done — and undoable", body: "Most changes come with an Undo. Every action is written to a log on your PC, so you can always see what happened." },
+  { icon: Undo, title: "Done, and undoable", body: "Most changes come with an Undo. Every action is written to a log on your PC, so you can always see what happened." },
 ];
 
 export function Steps() {

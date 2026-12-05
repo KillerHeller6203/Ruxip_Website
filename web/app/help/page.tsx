@@ -9,12 +9,12 @@ const topics = [
   { title: "Getting started", items: [
     { q: "How do I install Ruxip?", a: "Download RuxipSetup.exe, open it, and follow the three short screens. It installs for your account only, so Windows won't ask for an administrator." },
     { q: "Windows says the app is unrecognised", a: "That's Windows SmartScreen being careful with new apps. Choose “More info”, then “Run anyway”." },
-    { q: "How do I sign in?", a: "Click Sign in in Ruxip. Your browser opens; enter your email and the 6-digit code we send. That's it — no password to remember." },
+    { q: "How do I sign in?", a: "Click Sign in in Ruxip. Your browser opens; enter your email and the 6-digit code we send. That's it, no password to remember." },
   ]},
   { title: "Using Ruxip", items: [
     { q: "What can I ask for?", a: "Anything you'd normally do in Settings, File Explorer or Task Manager: “turn on night light at 10”, “tidy my Downloads”, “why is my PC slow?”, “eject my USB”." },
     { q: "How do I undo something?", a: "Click Undo under the result, or say “undo that”. Most changes can be undone; the plan tells you when one can't." },
-    { q: "Can it work while I'm away?", a: "Yes. Ask for a schedule — “clean temp files every Sunday at 9” — and it runs even if Ruxip is closed." },
+    { q: "Can it work while I'm away?", a: "Yes. Ask for a schedule, like “clean temp files every Sunday at 9”, and it runs even if Ruxip is closed." },
   ]},
   { title: "Account and billing", items: [
     { q: "Where do I see my usage?", a: "In Ruxip under Settings → Usage, or on your account page on this site." },
@@ -48,7 +48,7 @@ export default function HelpPage() {
             </section>
             <Spotlight className="p-8">
               <h2 className="t-h3">Still need help?</h2>
-              <p className="t-body mt-2">Open Ruxip, click your name, then Get help — you can attach what went wrong and we'll reply by email. Or write to <a href="mailto:support@ruxip.app" className="text-leaf underline underline-offset-4">support@ruxip.app</a>.</p>
+              <p className="t-body mt-2">Open Ruxip, click your name, then Get help. You can attach what went wrong and we'll reply by email. Or write to <a href="mailto:support@ruxip.app" className="text-leaf underline underline-offset-4">support@ruxip.app</a>.</p>
             </Spotlight>
           </div>
         </div>
