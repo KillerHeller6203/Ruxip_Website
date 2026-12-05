@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using AiWindowsHelper.Core.Planning;
 using Ruxip.Server;
 using Ruxip.Server.Auth;
+using Ruxip.Server.Persistence;
 using Ruxip.Server.Support;
 
 // ---------------------------------------------------------------------------
@@ -26,7 +27,9 @@ builder.Services.AddSingleton(emailOptions);
 
 Directory.CreateDirectory(options.DataDirectory);
 
-builder.Services.AddSingleton(new UserStore(Path.Combine(options.DataDirectory, "users.json")));
+var storage = new Storage(options);
+builder.Services.AddSingleton(storage);
+builder.Services.AddSingleton(new UserStore(storage.For<UserRecord>("users", u => u.Id)));
 builder.Services.AddSingleton(new TokenService(
     TokenService.LoadOrCreateKey(Path.Combine(options.DataDirectory, "signing.key")),
     TimeSpan.FromDays(options.TokenLifetimeDays)));
@@ -37,7 +40,7 @@ builder.Services.AddSingleton<RateLimiter>();
 // Help → "Send us a message": tickets, and the admin page you answer them from.
 var supportOptions = builder.Configuration.GetSection("Support").Get<SupportOptions>() ?? new SupportOptions();
 builder.Services.AddSingleton(supportOptions);
-builder.Services.AddSingleton(new SupportStore(Path.Combine(options.DataDirectory, "support.json")));
+builder.Services.AddSingleton(new SupportStore(storage.For<SupportTicket>("support", t => t.Id)));
 builder.Services.AddSingleton(new CrashLog(Path.Combine(options.DataDirectory, "crashes.jsonl")));
 
 // Without SMTP configured, codes go to the log so the flow can be exercised locally.
@@ -59,7 +62,7 @@ builder.Services.AddSingleton<PlanRelay>();
 // Pro: Razorpay orders, and the account endpoints the website uses.
 var billingOptions = builder.Configuration.GetSection("Billing").Get<Ruxip.Server.Billing.BillingOptions>() ?? new();
 builder.Services.AddSingleton(billingOptions);
-builder.Services.AddSingleton(new Ruxip.Server.Billing.OrderStore(Path.Combine(options.DataDirectory, "orders.json")));
+builder.Services.AddSingleton(new Ruxip.Server.Billing.OrderStore(storage.For<Ruxip.Server.Billing.OrderRecord>("orders", o => o.OrderId)));
 builder.Services.AddHttpClient<Ruxip.Server.Billing.Razorpay>();
 
 var app = builder.Build();

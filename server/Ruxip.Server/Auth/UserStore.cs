@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
+using Ruxip.Server.Persistence;
+
 namespace Ruxip.Server.Auth;
 
 public sealed class UserRecord
@@ -34,40 +36,18 @@ public sealed class UserRecord
 /// Every mutation rewrites the file under a lock, which is fine at this scale and
 /// avoids half-written state.
 /// </summary>
-public sealed class UserStore(string path)
+public sealed class UserStore(IDocStore<UserRecord> docs)
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    public UserStore(string path) : this(new JsonFileDocs<UserRecord>(path)) { }
 
     private readonly object _lock = new();
     private Dictionary<string, UserRecord>? _byEmail;
 
-    private Dictionary<string, UserRecord> Load()
-    {
-        if (_byEmail is not null) return _byEmail;
+    private Dictionary<string, UserRecord> Load() =>
+        _byEmail ??= docs.Load().GroupBy(u => u.Email, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-        try
-        {
-            if (File.Exists(path))
-            {
-                var list = JsonSerializer.Deserialize<List<UserRecord>>(File.ReadAllText(path)) ?? [];
-                _byEmail = list.ToDictionary(u => u.Email, StringComparer.OrdinalIgnoreCase);
-                return _byEmail;
-            }
-        }
-        catch (Exception ex) when (ex is IOException or JsonException)
-        {
-            // A damaged store must not stop the server booting; it starts empty instead.
-        }
-
-        _byEmail = new Dictionary<string, UserRecord>(StringComparer.OrdinalIgnoreCase);
-        return _byEmail;
-    }
-
-    private void Save()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        File.WriteAllText(path, JsonSerializer.Serialize(Load().Values.ToList(), Json));
-    }
+    private void Save() => docs.Save(Load().Values.ToList());
 
     /// <summary>Finds the user, creating one on first sign-in. Email is the identity.</summary>
     public UserRecord GetOrCreate(string email)

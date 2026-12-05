@@ -2,6 +2,9 @@ namespace Ruxip.Server;
 
 public sealed class ServerOptions
 {
+    /// <summary>Where users, orders and tickets are kept: "json" (files, the default) or "sqlite" (one database file).</summary>
+    public string Database { get; set; } = "json";
+
     public string ServiceName { get; set; } = "Ruxip";
 
     /// <summary>Where the user data file, signing key and other state live.</summary>

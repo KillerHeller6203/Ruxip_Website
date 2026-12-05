@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
+using Ruxip.Server.Persistence;
+
 namespace Ruxip.Server.Support;
 
 public sealed class SupportMessage
@@ -51,8 +53,10 @@ public sealed class SupportTicket
 /// A ticket belongs to whoever holds the app's support key, and also to the signed-in
 /// account if there was one.
 /// </summary>
-public sealed class SupportStore(string path)
+public sealed class SupportStore(IDocStore<SupportTicket> docs)
 {
+    public SupportStore(string path) : this(new JsonFileDocs<SupportTicket>(path)) { }
+
     public const int MaxSubject = 120;
     public const int MaxText = 5000;
     public const int MaxOpenPerOwner = 20;
@@ -212,25 +216,7 @@ public sealed class SupportStore(string path)
         }
     }
 
-    private List<SupportTicket> Load()
-    {
-        if (_tickets is not null) return _tickets;
-        try
-        {
-            if (File.Exists(path))
-                return _tickets = JsonSerializer.Deserialize<List<SupportTicket>>(File.ReadAllText(path)) ?? [];
-        }
-        catch (Exception ex) when (ex is IOException or JsonException)
-        {
-        }
-        return _tickets = [];
-    }
+    private List<SupportTicket> Load() => _tickets ??= docs.Load();
 
-    private void Save()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(Load(), Json));
-        File.Move(temp, path, overwrite: true);
-    }
+    private void Save() => docs.Save(Load());
 }

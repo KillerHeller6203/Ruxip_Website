@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Ruxip.Server.Persistence;
+
 namespace Ruxip.Server.Billing;
 
 public sealed class BillingOptions
@@ -34,26 +36,16 @@ public sealed class OrderRecord
 }
 
 /// <summary>Orders in a JSON file, like the user store. Paying is idempotent: the first caller wins.</summary>
-public sealed class OrderStore(string path)
+public sealed class OrderStore(IDocStore<OrderRecord> docs)
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    public OrderStore(string path) : this(new JsonFileDocs<OrderRecord>(path)) { }
+
     private readonly object _lock = new();
     private List<OrderRecord>? _orders;
 
-    private List<OrderRecord> Load()
-    {
-        if (_orders is not null) return _orders;
-        try { _orders = File.Exists(path) ? JsonSerializer.Deserialize<List<OrderRecord>>(File.ReadAllText(path)) ?? [] : []; }
-        catch (Exception ex) when (ex is IOException or JsonException) { _orders = []; }
-        return _orders;
-    }
+    private List<OrderRecord> Load() => _orders ??= docs.Load();
 
-    private void Save()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(Load(), Json));
-        File.Move(path + ".tmp", path, overwrite: true);
-    }
+    private void Save() => docs.Save(Load());
 
     public void Add(OrderRecord order) { lock (_lock) { Load().Add(order); Save(); } }
 
