@@ -31,8 +31,11 @@ export function Safety() {
             <div className="relative mx-auto mb-8 flex size-44 items-center justify-center">
               {[0, 1, 2].map((r) => (
                 <motion.span key={r} className="absolute inset-0 rounded-full border border-leaf/30"
-                  initial={{ scale: 0.6, opacity: 0.8 }} animate={{ scale: 1.6, opacity: 0 }}
-                  transition={{ duration: 3.6, repeat: Infinity, delay: r * 1.2, ease: "easeOut" }} />
+                  // Fades in from nothing, grows, fades out — so the loop restarts while invisible
+                  // instead of snapping back to a bright ring (that snap was the flash).
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: [0.6, 1.6], opacity: [0, 0.7, 0] }}
+                  transition={{ duration: 3.6, repeat: Infinity, delay: r * 1.2, ease: "easeOut", times: [0, 0.2, 1] }} />
               ))}
               <div className="relative flex size-24 items-center justify-center rounded-3xl border border-leaf/30 bg-ink-2 shadow-[0_0_60px_-10px_rgba(107,240,180,0.5)]">
                 <Shield className="size-11 text-leaf" />
