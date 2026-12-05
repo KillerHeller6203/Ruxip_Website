@@ -66,6 +66,7 @@ var billingOptions = builder.Configuration.GetSection("Billing").Get<Ruxip.Serve
 builder.Services.AddSingleton(billingOptions);
 builder.Services.AddSingleton(new Ruxip.Server.Billing.OrderStore(storage.For<Ruxip.Server.Billing.OrderRecord>("orders", o => o.OrderId)));
 builder.Services.AddHttpClient<Ruxip.Server.Billing.Razorpay>();
+builder.Services.AddHttpClient("openai", c => c.Timeout = TimeSpan.FromSeconds(60));
 
 var app = builder.Build();
 
@@ -97,6 +98,7 @@ app.MapSupport();
 app.MapAccount();
 app.MapAuth();
 app.MapPlan();
+app.MapVoice();
 
 var hasRelayKey = options.Provider.Equals("openai", StringComparison.OrdinalIgnoreCase)
     ? !string.IsNullOrWhiteSpace(options.OpenAiApiKey)

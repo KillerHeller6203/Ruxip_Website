@@ -53,4 +53,7 @@ public sealed class ServerOptions
     public string AnthropicModel { get; set; } = "claude-sonnet-5-5";
     public string OpenAiApiKey { get; set; } = "";
     public string OpenAiModel { get; set; } = "gpt-4o-mini";
+
+    /// <summary>OpenAI's speech-to-text model for the app's microphone (needs OpenAiApiKey).</summary>
+    public string TranscribeModel { get; set; } = "gpt-4o-mini-transcribe";
 }
