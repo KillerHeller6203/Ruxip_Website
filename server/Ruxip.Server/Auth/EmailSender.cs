@@ -25,26 +25,16 @@ public sealed class SmtpEmailSender(EmailOptions options, ILogger<SmtpEmailSende
 
     public async Task SendCodeAsync(string toEmail, string code, CancellationToken ct = default)
     {
-        using var client = new SmtpClient(options.Host, options.Port)
-        {
-            EnableSsl = options.UseSsl,
-            Credentials = new NetworkCredential(options.Username, options.Password),
-            DeliveryMethod = SmtpDeliveryMethod.Network,
-            Timeout = 15_000,
-        };
+        using var message = Build(toEmail, EmailTemplates.CodeSubject(code, options.ServiceName),
+            EmailTemplates.CodeText(code, options.ServiceName));
 
-        using var message = new MailMessage
-        {
-            From = new MailAddress(options.FromAddress, options.FromName),
-            Subject = $"{code} is your {options.ServiceName} sign-in code",
-            Body = Body(code, options.ServiceName),
-            IsBodyHtml = false,
-        };
-        message.To.Add(toEmail);
+        // A nicer look for mail apps that show HTML; the plain text above is the fallback.
+        message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
+            EmailTemplates.CodeHtml(code, options.ServiceName), null, "text/html"));
 
         try
         {
-            await client.SendMailAsync(message, ct);
+            await Deliver(message, ct);
             log.LogInformation("Sign-in code sent to {Email}", Mask(toEmail));
         }
         catch (Exception ex) when (ex is SmtpException or InvalidOperationException)
@@ -58,25 +48,10 @@ public sealed class SmtpEmailSender(EmailOptions options, ILogger<SmtpEmailSende
 
     public async Task SendAsync(string toEmail, string subject, string body, CancellationToken ct = default)
     {
-        using var client = new SmtpClient(options.Host, options.Port)
-        {
-            EnableSsl = options.UseSsl,
-            Credentials = new NetworkCredential(options.Username, options.Password),
-            DeliveryMethod = SmtpDeliveryMethod.Network,
-            Timeout = 15_000,
-        };
-        using var message = new MailMessage
-        {
-            From = new MailAddress(options.FromAddress, options.FromName),
-            Subject = subject,
-            Body = body,
-            IsBodyHtml = false,
-        };
-        message.To.Add(toEmail);
-
+        using var message = Build(toEmail, subject, body);
         try
         {
-            await client.SendMailAsync(message, ct);
+            await Deliver(message, ct);
         }
         catch (Exception ex) when (ex is SmtpException or InvalidOperationException)
         {
@@ -85,7 +60,45 @@ public sealed class SmtpEmailSender(EmailOptions options, ILogger<SmtpEmailSende
         }
     }
 
-    private static string Body(string code, string service) =>
+    private MailMessage Build(string toEmail, string subject, string body)
+    {
+        var message = new MailMessage
+        {
+            From = new MailAddress(options.FromAddress, options.FromName),
+            Subject = subject,
+            Body = body,
+            IsBodyHtml = false,
+        };
+        message.To.Add(toEmail);
+        return message;
+    }
+
+    private async Task Deliver(MailMessage message, CancellationToken ct)
+    {
+        using var client = new SmtpClient(options.Host, options.Port)
+        {
+            EnableSsl = options.UseSsl,
+            Credentials = new NetworkCredential(options.Username, options.Password),
+            DeliveryMethod = SmtpDeliveryMethod.Network,
+            Timeout = 15_000,
+        };
+        await client.SendMailAsync(message, ct);
+    }
+
+    /// <summary>Logs r***@example.com rather than the whole address.</summary>
+    private static string Mask(string email)
+    {
+        var at = email.IndexOf('@');
+        return at <= 1 ? "***" : $"{email[0]}***{email[at..]}";
+    }
+}
+
+/// <summary>The words and look of the sign-in email, kept apart so they can be tested.</summary>
+public static class EmailTemplates
+{
+    public static string CodeSubject(string code, string service) => $"{code} is your {service} sign-in code";
+
+    public static string CodeText(string code, string service) =>
         $"""
          Your sign-in code is {code}
 
@@ -95,11 +108,27 @@ public sealed class SmtpEmailSender(EmailOptions options, ILogger<SmtpEmailSende
          nobody can get in with your address alone.
          """;
 
-    /// <summary>Logs r***@example.com rather than the whole address.</summary>
-    private static string Mask(string email)
+    public static string CodeHtml(string code, string service)
     {
-        var at = email.IndexOf('@');
-        return at <= 1 ? "***" : $"{email[0]}***{email[at..]}";
+        var name = WebUtility.HtmlEncode(service);
+        var digits = WebUtility.HtmlEncode(code);
+        return $"""
+            <!doctype html>
+            <html><body style="margin:0;background:#09090b;padding:32px 16px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+                <table role="presentation" width="420" cellpadding="0" cellspacing="0" style="max-width:420px;background:#111114;border:1px solid #26262b;border-radius:16px;">
+                  <tr><td style="padding:32px 32px 8px;color:#6bf0b4;font-size:15px;font-weight:600;">{name}</td></tr>
+                  <tr><td style="padding:8px 32px 0;color:#f4f4f5;font-size:20px;font-weight:600;">Your sign-in code</td></tr>
+                  <tr><td style="padding:20px 32px;">
+                    <div style="background:#09090b;border:1px solid #26262b;border-radius:12px;padding:18px;text-align:center;color:#ffffff;font-size:32px;letter-spacing:8px;font-family:Consolas,Menlo,monospace;">{digits}</div>
+                  </td></tr>
+                  <tr><td style="padding:0 32px 32px;color:#a1a1aa;font-size:14px;line-height:21px;">
+                    It expires in 10 minutes and works once. If you didn't ask to sign in to {name}, ignore this email — nobody can get in with your address alone.
+                  </td></tr>
+                </table>
+              </td></tr></table>
+            </body></html>
+            """;
     }
 }
 
