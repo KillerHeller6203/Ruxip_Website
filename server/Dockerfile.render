@@ -1,0 +1,29 @@
+# For hosts that build straight from this repo (Render, Railway, Fly): the build context is the
+# repo root, so the app's Core project is fetched from its own repo during the build.
+#
+# Set one build setting on the host:
+#   APP_REPO_URL = https://<github-token>@github.com/KillerHeller6203/Ruxip.git
+# (a token that can read that repo; if the repo is public you can leave the token out).
+# The host passes its environment variables to the build, which is how this reaches the ARG below.
+#
+# Runtime settings are the same as in Dockerfile: Server__Database, Server__AnthropicApiKey,
+# Server__WebsiteUrl, Server__WebsiteSecret, Email__*, Billing__*.
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+ARG APP_REPO_URL
+WORKDIR /src
+RUN test -n "$APP_REPO_URL" || (echo "Set APP_REPO_URL (see the top of Dockerfile.render)" && exit 1)
+RUN git clone --depth 1 "$APP_REPO_URL" ai-windows-helper
+COPY server/Directory.Build.props ruxip-web/server/Directory.Build.props
+COPY server/Ruxip.Server ruxip-web/server/Ruxip.Server
+RUN dotnet publish ruxip-web/server/Ruxip.Server/Ruxip.Server.csproj -c Release -o /out
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
+WORKDIR /app
+COPY --from=build /out .
+ENV ASPNETCORE_ENVIRONMENT=Production \
+    Server__DataDirectory=/data
+RUN mkdir /data && chown $APP_UID /data
+USER $APP_UID
+# Render supplies PORT; listen on it (8080 when running elsewhere).
+CMD ["sh", "-c", "ASPNETCORE_URLS=http://+:${PORT:-8080} exec dotnet Ruxip.Server.dll"]
