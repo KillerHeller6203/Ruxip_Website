@@ -45,7 +45,12 @@ builder.Services.AddSingleton(new CrashLog(Path.Combine(options.DataDirectory, "
 
 // Without SMTP configured, codes go to the log so the flow can be exercised locally.
 // That is a development convenience and nothing more — see the guard below.
-if (emailOptions.IsConfigured)
+if (emailOptions.IsConfigured && emailOptions.UsesResendApi)
+{
+    builder.Services.AddHttpClient<ResendEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
+    builder.Services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<ResendEmailSender>());
+}
+else if (emailOptions.IsConfigured)
     builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 else
     builder.Services.AddSingleton<IEmailSender, ConsoleEmailSender>();
@@ -106,7 +111,7 @@ app.Logger.LogInformation(
     "{Service} ready. Password sign-in {Password}. Email {Email}. Daily limit {Limit:N0} tokens.",
     options.ServiceName,
     options.EnablePasswordLogin ? "enabled" : "disabled",
-    emailOptions.IsConfigured ? "configured" : "NOT configured (codes go to this log)",
+    emailOptions.IsConfigured ? (emailOptions.UsesResendApi ? "via Resend API" : "via SMTP") : "NOT configured (codes go to this log)",
     options.DailyTokenLimit);
 
 app.Run();

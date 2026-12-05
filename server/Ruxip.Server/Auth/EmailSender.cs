@@ -93,6 +93,73 @@ public sealed class SmtpEmailSender(EmailOptions options, ILogger<SmtpEmailSende
     }
 }
 
+/// <summary>
+/// Sends through Resend's HTTPS API. Same emails as SMTP, but over port 443, which hosts
+/// do not block. Errors are handled the same way: logged here, never shown to the user.
+/// </summary>
+public sealed class ResendEmailSender(EmailOptions options, HttpClient http, ILogger<ResendEmailSender> log) : IEmailSender
+{
+    public const string Endpoint = "https://api.resend.com/emails";
+
+    public bool IsConfigured => options.IsConfigured;
+
+    public async Task SendCodeAsync(string toEmail, string code, CancellationToken ct = default)
+    {
+        var ok = await PostAsync(toEmail, EmailTemplates.CodeSubject(code, options.ServiceName),
+            EmailTemplates.CodeText(code, options.ServiceName), EmailTemplates.CodeHtml(code, options.ServiceName), ct);
+        if (!ok) throw new InvalidOperationException("The code could not be emailed. Try again shortly.");
+    }
+
+    public async Task SendAsync(string toEmail, string subject, string body, CancellationToken ct = default)
+        => await PostAsync(toEmail, subject, body, null, ct);
+
+    /// <summary>The JSON Resend expects. Public so it can be tested without sending anything.</summary>
+    public static string Payload(EmailOptions o, string to, string subject, string text, string? html)
+    {
+        var body = new System.Text.Json.Nodes.JsonObject
+        {
+            ["from"] = string.IsNullOrWhiteSpace(o.FromName) ? o.FromAddress : $"{o.FromName} <{o.FromAddress}>",
+            ["to"] = new System.Text.Json.Nodes.JsonArray(to),
+            ["subject"] = subject,
+            ["text"] = text,
+        };
+        if (html is not null) body["html"] = html;
+        return body.ToJsonString();
+    }
+
+    private async Task<bool> PostAsync(string to, string subject, string text, string? html, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, Endpoint)
+        {
+            Content = new StringContent(Payload(options, to, subject, text, html), System.Text.Encoding.UTF8, "application/json"),
+        };
+        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", options.ResendApiKey);
+
+        try
+        {
+            using var res = await http.SendAsync(req, ct);
+            if (res.IsSuccessStatusCode)
+            {
+                log.LogInformation("Email \"{Subject}\" sent to {Email}", subject.Contains("sign-in code") ? "sign-in code" : subject, Mask(to));
+                return true;
+            }
+            // Resend's error text is safe to log (no key in it), and says what to fix, e.g. an unverified domain.
+            log.LogError("Resend refused the email ({Status}): {Reason}", (int)res.StatusCode, await res.Content.ReadAsStringAsync(ct));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            log.LogError(ex, "Could not reach Resend to email {Email}", Mask(to));
+        }
+        return false;
+    }
+
+    private static string Mask(string email)
+    {
+        var at = email.IndexOf('@');
+        return at <= 1 ? "***" : $"{email[0]}***{email[at..]}";
+    }
+}
+
 /// <summary>The words and look of the sign-in email, kept apart so they can be tested.</summary>
 public static class EmailTemplates
 {
@@ -166,7 +233,15 @@ public sealed class EmailOptions
     public string FromName { get; set; } = "Ruxip";
     public string ServiceName { get; set; } = "Ruxip";
 
+    /// <summary>
+    /// Send through Resend's web API instead of SMTP. Use this where SMTP ports are blocked
+    /// (Render's free plan, Railway and others). When set, Host is not needed.
+    /// </summary>
+    public string ResendApiKey { get; set; } = "";
+
+    public bool UsesResendApi => !string.IsNullOrWhiteSpace(ResendApiKey);
+
     public bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(Host) &&
-        !string.IsNullOrWhiteSpace(FromAddress);
+        !string.IsNullOrWhiteSpace(FromAddress) &&
+        (UsesResendApi || !string.IsNullOrWhiteSpace(Host));
 }
