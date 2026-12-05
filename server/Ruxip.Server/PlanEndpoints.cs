@@ -44,7 +44,7 @@ public static class PlanEndpoints
             try
             {
                 var result = await relay.CompleteAsync(body, ct);
-                users.TryConsumeQuota(userId, result.EstimatedTokens, limit, out usedToday);
+                usedToday = users.RecordUsage(userId, result.EstimatedTokens);   // counted even past the limit
 
                 var remaining = limit > 0 ? limit - usedToday : int.MaxValue;
                 var quota = limit > 0 && remaining < limit / 5

@@ -69,13 +69,13 @@ public static partial class SupportEndpoints
             var body = await ReadJson(req);
             var userId = tokens.Validate(Bearer(req));
             var account = userId is null ? null : users.FindById(userId);
-            var replyTo = account?.Email ?? Str(body, "email")?.Trim();
-            if (!LooksLikeEmail(replyTo)) return Error(400, "Add your email address so we can reply.");
+            var replyTo = account?.Email ?? Http.NormalizeEmail(Str(body, "email"));
+            if (replyTo is null) return Error(400, "Add your email address so we can reply.");
 
             try
             {
                 var ticket = store.Create(key, account?.Id, replyTo, Str(body, "subject") ?? "", Str(body, "message") ?? "", Str(body, "app"));
-                await Notify(email, options, $"[Ruxip support] {ticket.Id}: {ticket.Subject}",
+                await Notify(email, options, limiter, $"[Ruxip support] {ticket.Id}: {ticket.Subject}",
                     $"New message from {ticket.Email}\n{ticket.AppInfo}\n\n{ticket.Messages[0].Text}\n\n{AdminLink(options, ticket.Id)}");
                 return Results.Json(new { ticket = ToJson(ticket) });
             }
@@ -89,7 +89,9 @@ public static partial class SupportEndpoints
             string id, HttpRequest req, SupportStore store, TokenService tokens, IEmailSender email, RateLimiter limiter) =>
         {
             if (Key(req) is not { } key) return Error(400, "This copy of Ruxip has no support key.");
-            if (!limiter.Allow($"support-reply:{SupportStore.HashKey(key)}", 30, TimeSpan.FromHours(1)))
+            // Per key AND per address: a made-up key per request must not get round the limit.
+            if (!limiter.Allow($"support-reply:{SupportStore.HashKey(key)}", 30, TimeSpan.FromHours(1)) ||
+                !limiter.Allow($"support-reply-ip:{Ip(req)}", 60, TimeSpan.FromHours(1)))
                 return Error(429, "Too many messages. Try again in a while.");
 
             var body = await ReadJson(req);
@@ -97,7 +99,7 @@ public static partial class SupportEndpoints
             {
                 var ticket = store.AddUserMessage(id, key, tokens.Validate(Bearer(req)), Str(body, "message") ?? "");
                 if (ticket is null) return Error(404, "That conversation was not found.");
-                await Notify(email, options, $"[Ruxip support] {ticket.Id}: new reply",
+                await Notify(email, options, limiter, $"[Ruxip support] {ticket.Id}: new reply",
                     $"{ticket.Email} wrote:\n\n{ticket.Messages[^1].Text}\n\n{AdminLink(options, ticket.Id)}");
                 return Results.Json(new { ticket = ToJson(ticket) });
             }
@@ -245,9 +247,17 @@ public static partial class SupportEndpoints
     private static string AdminLink(SupportOptions options, string id) =>
         string.IsNullOrWhiteSpace(options.PublicUrl) ? $"Answer at /admin/support/{id}" : $"Answer: {options.PublicUrl.TrimEnd('/')}/admin/support/{id}";
 
-    private static async Task Notify(IEmailSender email, SupportOptions options, string subject, string body)
+    /// <summary>
+    /// Tells you about a new message. At most 60 such emails an hour in total, whoever sends them,
+    /// so support traffic can never use up the email quota that sign-in codes depend on. A failed
+    /// email never fails the request: the ticket is already saved.
+    /// </summary>
+    private static async Task Notify(IEmailSender email, SupportOptions options, RateLimiter limiter, string subject, string body)
     {
-        if (!string.IsNullOrWhiteSpace(options.NotifyEmail)) await email.SendAsync(options.NotifyEmail, subject, body);
+        if (string.IsNullOrWhiteSpace(options.NotifyEmail)) return;
+        if (!limiter.Allow("support-notify-all", 60, TimeSpan.FromHours(1))) return;
+        try { await email.SendAsync(options.NotifyEmail, SmtpEmailSender.OneLine(subject), body); }
+        catch (Exception) { /* logged by the sender; the ticket is saved either way */ }
     }
 
     private static string? Key(HttpRequest req)
@@ -262,7 +272,7 @@ public static partial class SupportEndpoints
         return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : null;
     }
 
-    private static string Ip(HttpRequest req) => req.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    private static string Ip(HttpRequest req) => Http.ClientIp(req);   // knows about the website and proxies
 
     private static async Task<JsonElement> ReadJson(HttpRequest req)
     {
@@ -272,13 +282,6 @@ public static partial class SupportEndpoints
 
     private static string? Str(JsonElement el, string name) =>
         el.ValueKind == JsonValueKind.Object && el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-
-    private static bool LooksLikeEmail(string? s)
-    {
-        if (string.IsNullOrWhiteSpace(s)) return false;
-        var at = s.IndexOf('@');
-        return at > 0 && at < s.Length - 1 && s.IndexOf('.', at) > at + 1 && !s.Contains(' ') && s.Length <= 254;
-    }
 
     private static IResult Error(int status, string message) => Results.Json(new { error = new { message } }, statusCode: status);
 

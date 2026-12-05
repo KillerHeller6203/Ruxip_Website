@@ -68,7 +68,19 @@ builder.Services.AddSingleton(new Ruxip.Server.Billing.OrderStore(storage.For<Ru
 builder.Services.AddHttpClient<Ruxip.Server.Billing.Razorpay>();
 builder.Services.AddHttpClient("openai", c => c.Timeout = TimeSpan.FromSeconds(60));
 
+// Behind Render's (or any) proxy: take the client's address and https from the proxy's headers,
+// so per-IP limits are per person and the admin page's https check works.
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(f =>
+{
+    f.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                       | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    f.ForwardLimit = 1;        // only the entry the proxy itself added
+    f.KnownNetworks.Clear();   // the proxy's address isn't fixed on these hosts
+    f.KnownProxies.Clear();
+});
+
 var app = builder.Build();
+if (options.BehindProxy) app.UseForwardedHeaders();
 
 // A server that prints sign-in codes to its log must never face the internet.
 if (!app.Environment.IsDevelopment() && !emailOptions.IsConfigured)

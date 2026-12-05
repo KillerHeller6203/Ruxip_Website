@@ -57,12 +57,12 @@ public static class AuthEndpoints
         var form = await req.ReadFormAsync();
         string? redirectUri = form["redirect_uri"];
         string? state = form["state"];
-        var address = (form["email"].ToString() ?? "").Trim();
+        var address = NormalizeEmail(form["email"].ToString()) ?? "";
 
         if (!BrowserFlow.IsLoopbackRedirect(redirectUri) || string.IsNullOrWhiteSpace(state))
             return Html(BrowserFlow.ErrorPage(o.ServiceName, "That sign-in link is not valid."), 400);
 
-        if (!LooksLikeEmail(address))
+        if (address.Length == 0)
             return Html(BrowserFlow.EmailPage(o.ServiceName, redirectUri!, state!, "Enter a valid email address."), 400);
 
         if (!limiter.Allow($"otp:{address}", 5, TimeSpan.FromMinutes(15)) ||
@@ -71,7 +71,12 @@ public static class AuthEndpoints
                 "Too many codes requested. Wait a few minutes."), 429);
 
         var code = otp.Issue(address);
-        await email.SendCodeAsync(address, code);
+        try { await email.SendCodeAsync(address, code); }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException)
+        {
+            return Html(BrowserFlow.EmailPage(o.ServiceName, redirectUri!, state!,
+                "The code could not be emailed. Try again shortly."), 503);
+        }
 
         // Only ever shown when email is unconfigured, which is Development-only.
         var devCode = email.IsConfigured ? null : code;
@@ -84,7 +89,7 @@ public static class AuthEndpoints
         var form = await req.ReadFormAsync();
         string? redirectUri = form["redirect_uri"];
         string? state = form["state"];
-        var address = (form["email"].ToString() ?? "").Trim();
+        var address = NormalizeEmail(form["email"].ToString()) ?? "";
         var code = (form["code"].ToString() ?? "").Trim();
 
         if (!BrowserFlow.IsLoopbackRedirect(redirectUri) || string.IsNullOrWhiteSpace(state))
@@ -135,15 +140,19 @@ public static class AuthEndpoints
         HttpRequest req, OtpService otp, IEmailSender email, RateLimiter limiter) =>
     {
         var body = await ReadJsonAsync(req);
-        var address = (Str(body, "email") ?? "").Trim();
+        var address = NormalizeEmail(Str(body, "email")) ?? "";
 
-        if (!LooksLikeEmail(address)) return Error(400, "Enter a valid email address.");
+        if (address.Length == 0) return Error(400, "Enter a valid email address.");
 
         if (!limiter.Allow($"otp:{address}", 5, TimeSpan.FromMinutes(15)) ||
             !limiter.Allow($"otp-ip:{ClientIp(req)}", 20, TimeSpan.FromMinutes(15)))
             return Error(429, "Too many codes requested. Wait a few minutes.");
 
-        await email.SendCodeAsync(address, otp.Issue(address));
+        try { await email.SendCodeAsync(address, otp.Issue(address)); }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException)
+        {
+            return Error(503, "The code could not be emailed. Try again shortly.");
+        }
 
         // Always the same answer, whether or not an account exists, so this endpoint
         // cannot be used to find out who has signed up.
@@ -154,7 +163,7 @@ public static class AuthEndpoints
         HttpRequest req, OtpService otp, UserStore users, TokenService tokens, RateLimiter limiter) =>
     {
         var body = await ReadJsonAsync(req);
-        var address = (Str(body, "email") ?? "").Trim();
+        var address = NormalizeEmail(Str(body, "email")) ?? "";
         var code = (Str(body, "code") ?? "").Trim();
 
         if (!limiter.Allow($"verify-ip:{ClientIp(req)}", 30, TimeSpan.FromMinutes(15)))
@@ -179,7 +188,7 @@ public static class AuthEndpoints
         if (!o.EnablePasswordLogin) return Error(404, "Password sign-in is not enabled.");
 
         var body = await ReadJsonAsync(req);
-        var address = (Str(body, "email") ?? "").Trim();
+        var address = NormalizeEmail(Str(body, "email")) ?? "";
         var password = Str(body, "password") ?? "";
 
         // Tighter than the code endpoints: this one is worth brute-forcing.

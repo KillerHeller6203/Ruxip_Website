@@ -25,19 +25,19 @@ public sealed class SmtpEmailSender(EmailOptions options, ILogger<SmtpEmailSende
 
     public async Task SendCodeAsync(string toEmail, string code, CancellationToken ct = default)
     {
-        using var message = Build(toEmail, EmailTemplates.CodeSubject(code, options.ServiceName),
-            EmailTemplates.CodeText(code, options.ServiceName));
-
-        // A nicer look for mail apps that show HTML; the plain text above is the fallback.
-        message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
-            EmailTemplates.CodeHtml(code, options.ServiceName), null, "text/html"));
-
         try
         {
+            using var message = Build(toEmail, EmailTemplates.CodeSubject(code, options.ServiceName),
+                EmailTemplates.CodeText(code, options.ServiceName));
+
+            // A nicer look for mail apps that show HTML; the plain text above is the fallback.
+            message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
+                EmailTemplates.CodeHtml(code, options.ServiceName), null, "text/html"));
+
             await Deliver(message, ct);
             log.LogInformation("Sign-in code sent to {Email}", Mask(toEmail));
         }
-        catch (Exception ex) when (ex is SmtpException or InvalidOperationException)
+        catch (Exception ex) when (ex is SmtpException or InvalidOperationException or FormatException)
         {
             // Never leak SMTP detail to the caller; it tends to contain credentials
             // and host names. Log it here, tell the user something useful.
@@ -48,17 +48,21 @@ public sealed class SmtpEmailSender(EmailOptions options, ILogger<SmtpEmailSende
 
     public async Task SendAsync(string toEmail, string subject, string body, CancellationToken ct = default)
     {
-        using var message = Build(toEmail, subject, body);
         try
         {
+            using var message = Build(toEmail, OneLine(subject), body);
             await Deliver(message, ct);
         }
-        catch (Exception ex) when (ex is SmtpException or InvalidOperationException)
+        catch (Exception ex) when (ex is SmtpException or InvalidOperationException or FormatException or ArgumentException)
         {
             // A support email that fails to send must not lose the ticket: it is already saved.
             log.LogError(ex, "Could not send \"{Subject}\" to {Email}", subject, Mask(toEmail));
         }
     }
+
+    /// <summary>Mail subjects can't hold line breaks (MailMessage throws on them).</summary>
+    public static string OneLine(string text) =>
+        string.Join(' ', (text ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
     private MailMessage Build(string toEmail, string subject, string body)
     {
@@ -111,7 +115,7 @@ public sealed class ResendEmailSender(EmailOptions options, HttpClient http, ILo
     }
 
     public async Task SendAsync(string toEmail, string subject, string body, CancellationToken ct = default)
-        => await PostAsync(toEmail, subject, body, null, ct);
+        => await PostAsync(toEmail, SmtpEmailSender.OneLine(subject), body, null, ct);
 
     /// <summary>The JSON Resend expects. Public so it can be tested without sending anything.</summary>
     public static string Payload(EmailOptions o, string to, string subject, string text, string? html)

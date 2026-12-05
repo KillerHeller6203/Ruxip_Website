@@ -30,10 +30,11 @@ public static class AccountEndpoints
             });
         });
 
-        app.MapDelete("/v1/me", (HttpRequest req, TokenService tokens, UserStore users, OrderStore orders) =>
+        app.MapDelete("/v1/me", (HttpRequest req, TokenService tokens, UserStore users, OrderStore orders, Support.SupportStore support) =>
         {
             if (Me(req, tokens, users) is not { } user) return Error(401, "Sign in again.");
             orders.ForgetUser(user.Id);
+            support.ForgetUser(user.Id);
             users.Delete(user.Id);
             return Results.Ok(new { deleted = true });
         });

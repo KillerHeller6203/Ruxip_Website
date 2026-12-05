@@ -23,10 +23,19 @@ public sealed class JsonFileDocs<T>(string path) : IDocStore<T>
 
     public List<T> Load()
     {
-        try { return File.Exists(path) ? JsonSerializer.Deserialize<List<T>>(File.ReadAllText(path)) ?? [] : []; }
-        catch (Exception ex) when (ex is IOException or JsonException)
+        if (!File.Exists(path)) return [];
+        var text = File.ReadAllText(path);   // a read error (file locked, disk gone) is thrown, never taken as "no records"
+        try
         {
-            // A damaged file must not stop the server booting; it starts empty instead.
+            return JsonSerializer.Deserialize<List<T>>(text) ?? [];
+        }
+        catch (JsonException ex)
+        {
+            // A damaged file: keep a copy BEFORE anything is saved over it, so no account or Pro
+            // plan is ever lost for good, then carry on empty so the server still starts.
+            var copy = $"{path}.damaged-{DateTime.UtcNow:yyyyMMdd-HHmmss}";
+            File.Copy(path, copy, overwrite: true);
+            Console.Error.WriteLine($"crit: {Path.GetFileName(path)} could not be read ({ex.Message}). A copy was kept as {Path.GetFileName(copy)}; restore it before more changes are saved.");
             return [];
         }
     }

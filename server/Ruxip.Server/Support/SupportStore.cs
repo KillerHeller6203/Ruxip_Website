@@ -77,7 +77,8 @@ public sealed class SupportStore(IDocStore<SupportTicket> docs)
 
     public SupportTicket Create(string ownerKey, string? userId, string? email, string subject, string text, string? appInfo)
     {
-        subject = Clean(subject, MaxSubject);
+        // One line: a subject goes into email headers, which can't hold line breaks.
+        subject = Clean(subject, MaxSubject).Replace('\n', ' ').Replace('\t', ' ').Trim();
         text = Clean(text, MaxText);
         if (text.Length == 0) throw new SupportException("Write a message first.");
         if (subject.Length == 0) subject = FirstLine(text);
@@ -108,6 +109,20 @@ public sealed class SupportStore(IDocStore<SupportTicket> docs)
     }
 
     /// <summary>The tickets this key (or this signed-in account) may see, newest first.</summary>
+    /// <summary>
+    /// Account deleted: their tickets go too (messages, email address and the link to the account),
+    /// so nothing personal is left and an old sign-in token can't read them.
+    /// </summary>
+    public int ForgetUser(string userId)
+    {
+        lock (_lock)
+        {
+            var removed = Load().RemoveAll(t => t.UserId == userId);
+            if (removed > 0) Save();
+            return removed;
+        }
+    }
+
     public List<SupportTicket> ForOwner(string ownerKey, string? userId)
     {
         lock (_lock)

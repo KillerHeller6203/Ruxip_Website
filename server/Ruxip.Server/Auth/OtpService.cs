@@ -25,38 +25,45 @@ public sealed class OtpService(TimeSpan lifetime, int maxAttempts = 5)
     {
         // 6 digits, uniformly distributed. RandomNumberGenerator, not Random.
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
-        _codes[email] = new Entry(Hash(code), DateTimeOffset.UtcNow.Add(lifetime), 0);
+        lock (_gate) _codes[email] = new Entry(Hash(code), DateTimeOffset.UtcNow.Add(lifetime), 0);
         return code;
     }
 
     public enum VerifyResult { Ok, Wrong, Expired, TooManyAttempts, NotFound }
 
+    // Read, check and count happen as one step: without the lock, many wrong guesses sent at
+    // once all saw the same attempt count and far more than maxAttempts got checked per code.
+    private readonly object _gate = new();
+
     public VerifyResult Verify(string email, string code)
     {
-        if (!_codes.TryGetValue(email, out var entry)) return VerifyResult.NotFound;
-
-        if (entry.Expires < DateTimeOffset.UtcNow)
+        lock (_gate)
         {
+            if (!_codes.TryGetValue(email, out var entry)) return VerifyResult.NotFound;
+
+            if (entry.Expires < DateTimeOffset.UtcNow)
+            {
+                _codes.TryRemove(email, out _);
+                return VerifyResult.Expired;
+            }
+
+            if (entry.Attempts >= maxAttempts)
+            {
+                _codes.TryRemove(email, out _);
+                return VerifyResult.TooManyAttempts;
+            }
+
+            if (!CryptographicOperations.FixedTimeEquals(Hash(code), entry.CodeHash))
+            {
+                // Count the miss, so a six-digit code cannot simply be enumerated.
+                _codes[email] = entry with { Attempts = entry.Attempts + 1 };
+                return VerifyResult.Wrong;
+            }
+
+            // Single use.
             _codes.TryRemove(email, out _);
-            return VerifyResult.Expired;
+            return VerifyResult.Ok;
         }
-
-        if (entry.Attempts >= maxAttempts)
-        {
-            _codes.TryRemove(email, out _);
-            return VerifyResult.TooManyAttempts;
-        }
-
-        if (!CryptographicOperations.FixedTimeEquals(Hash(code), entry.CodeHash))
-        {
-            // Count the miss, so a six-digit code cannot simply be enumerated.
-            _codes[email] = entry with { Attempts = entry.Attempts + 1 };
-            return VerifyResult.Wrong;
-        }
-
-        // Single use.
-        _codes.TryRemove(email, out _);
-        return VerifyResult.Ok;
     }
 
     /// <summary>Drops expired entries. Called on a timer so memory cannot creep.</summary>

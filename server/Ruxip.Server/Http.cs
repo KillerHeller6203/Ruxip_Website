@@ -37,23 +37,15 @@ public static class Http
     /// - The website's own server calls us for its visitors. It proves itself with the shared
     ///   secret and passes the visitor's IP; without this every website visitor would share one
     ///   limit (the website's IP) and one person could lock everyone out.
-    /// - Behind a hosting proxy (Render, Fly, a load balancer) the connection comes from the proxy;
-    ///   the proxy appends the real address as the LAST entry of X-Forwarded-For. Earlier entries
-    ///   are whatever the client sent, so they are ignored.
-    /// - Otherwise, the connection's own address.
+    /// - Otherwise, the connection's address. Behind a hosting proxy (Render, Docker, a load
+    ///   balancer) the forwarded-headers middleware in Program.cs has already replaced it with the
+    ///   real client's address (the one the proxy appended), so it is right there too.
     /// </summary>
     public static string ClientIp(HttpRequest req)
     {
         var o = req.HttpContext.RequestServices.GetService<ServerOptions>();
         if (o is not null && IsWebsite(req, o) && req.Headers[ClientIpHeader].ToString() is { Length: > 0 and < 64 } visitor)
             return "site:" + visitor.Trim();
-
-        var forwarded = req.Headers["X-Forwarded-For"].ToString();
-        if (forwarded.Length > 0)
-        {
-            var last = forwarded.Split(',')[^1].Trim();
-            if (last.Length is > 0 and < 64) return last;
-        }
         return req.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
     }
 
@@ -66,11 +58,28 @@ public static class Http
         return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(sent, want);
     }
 
-    public static bool LooksLikeEmail(string? s)
+    public static bool LooksLikeEmail(string? s) => NormalizeEmail(s) is not null;
+
+    /// <summary>
+    /// Exactly one plain address, trimmed and lower-cased, or null. This one form is used for
+    /// rate limits, codes, accounts and sending, so "Victim@x.com" and "vICTIM@x.com" share one
+    /// limit, and a list like "a@x.com, b@y.com" (which would send the code to both) is refused.
+    /// </summary>
+    public static string? NormalizeEmail(string? s)
     {
-        if (string.IsNullOrWhiteSpace(s)) return false;
-        var at = s.IndexOf('@');
-        return at > 0 && at < s.Length - 1 && s.IndexOf('.', at) > at + 1 && !s.Contains(' ');
+        var text = (s ?? "").Trim();
+        if (text.Length is 0 or > 254 || text.IndexOfAny([',', ';', ' ', '<', '>', '"', '\r', '\n']) >= 0) return null;
+        try
+        {
+            var parsed = new System.Net.Mail.MailAddress(text);
+            if (!string.Equals(parsed.Address, text, StringComparison.Ordinal) || string.IsNullOrEmpty(parsed.Host) || !parsed.Host.Contains('.'))
+                return null;
+            return parsed.Address.ToLowerInvariant();
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
     }
 
     public static string Describe(OtpService.VerifyResult result) => result switch

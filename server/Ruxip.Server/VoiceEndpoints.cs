@@ -77,7 +77,7 @@ public static class VoiceEndpoints
                     log.LogWarning("Transcription failed: {Status}", (int)response.StatusCode);
                     return Error(502, "The speech service didn't answer. Try again.");
                 }
-                users.TryConsumeQuota(userId, cost, limit, out _);
+                users.RecordUsage(userId, cost);
                 return Results.Content(body, "application/json");
             }
             catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))

@@ -38,10 +38,12 @@ public class ReviewFixTests : IDisposable
     }
 
     [Fact]
-    public void Behind_a_proxy_the_last_forwarded_address_counts()
+    public void A_raw_forwarded_header_is_not_trusted_by_itself()
     {
-        var r = Request("", h => h["X-Forwarded-For"] = "6.6.6.6, 203.0.113.7");   // first part is client-supplied
-        Assert.Equal("203.0.113.7", Http.ClientIp(r));
+        // The forwarded-headers middleware (Program.cs) applies the proxy's entry to the connection;
+        // a header a client typed itself must not change who it is counted as.
+        var r = Request("", h => h["X-Forwarded-For"] = "6.6.6.6");
+        Assert.Equal("10.0.0.5", Http.ClientIp(r));
     }
 
     [Fact]

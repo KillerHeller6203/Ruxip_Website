@@ -123,6 +123,28 @@ public sealed class UserStore(IDocStore<UserRecord> docs)
     /// Adds to today's usage and reports whether the user is still inside their
     /// allowance. The counter resets when the UTC day changes.
     /// </summary>
+    /// <summary>
+    /// Adds what a request really used, ALWAYS, even past the limit: the provider has already
+    /// billed it, and parallel requests that passed the check together must all be counted.
+    /// </summary>
+    public int RecordUsage(string userId, int tokens)
+    {
+        lock (_lock)
+        {
+            var user = Load().Values.FirstOrDefault(u => u.Id == userId);
+            if (user is null) return 0;
+            var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+            if (user.QuotaDay != today)
+            {
+                user.QuotaDay = today;
+                user.TokensUsedToday = 0;
+            }
+            user.TokensUsedToday += Math.Max(0, tokens);
+            Save();
+            return user.TokensUsedToday;
+        }
+    }
+
     public bool TryConsumeQuota(string userId, int tokens, int dailyLimit, out int usedToday)
     {
         lock (_lock)

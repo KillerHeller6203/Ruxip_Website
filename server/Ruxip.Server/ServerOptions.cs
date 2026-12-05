@@ -2,6 +2,14 @@ namespace Ruxip.Server;
 
 public sealed class ServerOptions
 {
+    /// <summary>
+    /// The server sits behind a hosting proxy (Render, Fly, Docker with a reverse proxy, a load
+    /// balancer), so the client's real address and https come in X-Forwarded-For/-Proto from it.
+    /// Only the proxy's own (last) entry is trusted. Turn off if the server faces the internet
+    /// directly, or clients could claim any address.
+    /// </summary>
+    public bool BehindProxy { get; set; } = true;
+
     /// <summary>Where users, orders and tickets are kept: "json" (files, the default) or "sqlite" (one database file).</summary>
     public string Database { get; set; } = "json";
 

@@ -37,29 +37,49 @@ public sealed class PlanRelay(Lazy<ILlmProvider> provider)
     /// </summary>
     public static int EstimateTokens(JsonElement body)
     {
-        long chars = 0;
+        long tokens = 0;
         var pictures = 0;
-        Walk(body);
-        return (int)Math.Min(int.MaxValue, chars / 4 + pictures * PictureTokens);
+        Walk(body, inImages: false);
+        return (int)Math.Min(int.MaxValue, tokens + (long)pictures * PictureTokens);
 
-        void Walk(JsonElement e)
+        void Walk(JsonElement e, bool inImages)
         {
             switch (e.ValueKind)
             {
                 case JsonValueKind.Object:
-                    foreach (var p in e.EnumerateObject()) Walk(p.Value);
+                    // A picture is an object in an "images" array (what the app sends) or one marked as
+                    // an image. Only ITS "data" gets the flat picture cost; every other long string is
+                    // text and is counted in full, so minified JSON or long Chinese text can't pass as a
+                    // cheap "picture" and slip past the daily allowance.
+                    var isImage = inImages
+                        || (e.TryGetProperty("type", out var t) && t.ValueKind == JsonValueKind.String && t.GetString() == "image")
+                        || e.TryGetProperty("mediaType", out _);
+                    foreach (var p in e.EnumerateObject())
+                    {
+                        if (isImage && p.Name == "data" && p.Value.ValueKind == JsonValueKind.String) pictures++;
+                        else Walk(p.Value, inImages: p.Name == "images");
+                    }
                     break;
                 case JsonValueKind.Array:
-                    foreach (var item in e.EnumerateArray()) Walk(item);
+                    foreach (var item in e.EnumerateArray()) Walk(item, inImages);
                     break;
                 case JsonValueKind.String:
-                    var text = e.GetString() ?? "";
-                    // Base64 picture data: long and without spaces.
-                    if (text.Length > 20_000 && !text.AsSpan(0, 2000).Contains(' ')) pictures++;
-                    else chars += text.Length;
+                    tokens += TextTokens(e.GetString() ?? "");
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// About four characters a token for Latin text; one a token for everything else (Chinese,
+    /// Japanese, Indian scripts), which is how tokenizers treat them. Leans high, never low.
+    /// </summary>
+    private static long TextTokens(string text)
+    {
+        long ascii = 0, other = 0;
+        foreach (var c in text)
+            if (c < 128) ascii++; else other++;
+        return ascii / 4 + other;
     }
 
     /// <summary>EstimatedTokens is the provider's real count when it gave one, otherwise a rough guess.</summary>
