@@ -26,17 +26,23 @@ public sealed class Storage
     public bool UsesSqlite => _sqlite;
 
     /// <summary>
-    /// The records for one store. With SQLite, a table that is still empty is filled once from
-    /// the old JSON file of the same name, so switching over loses nobody.
+    /// The records for one store. With SQLite, the old JSON file of the same name is copied in on
+    /// the first start and then renamed to "*.json.imported", so it can never be copied in again
+    /// (otherwise an emptied table, say after every account was deleted, would bring them all back).
     /// </summary>
     public IDocStore<T> For<T>(string name, Func<T, string> key)
     {
-        var legacy = new JsonFileDocs<T>(Path.Combine(_dir, name + ".json"));
+        var legacyPath = Path.Combine(_dir, name + ".json");
+        var legacy = new JsonFileDocs<T>(legacyPath);
 #if SQLITE
         if (_sqlite)
         {
             var docs = new SqliteDocs<T>(_db!, name, key);
-            if (docs.Load().Count == 0 && legacy.Load() is { Count: > 0 } old) docs.Save(old);
+            if (File.Exists(legacyPath))
+            {
+                if (docs.Load().Count == 0 && legacy.Load() is { Count: > 0 } old) docs.Save(old);
+                File.Move(legacyPath, legacyPath + ".imported", overwrite: true);
+            }
             return docs;
         }
 #endif

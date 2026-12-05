@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers as requestHeaders } from "next/headers";
 import { site } from "./site";
 
 export const SESSION_COOKIE = "rx_session";
@@ -18,10 +18,16 @@ export type Me = {
  * Calls the Ruxip server from the website's own server. The browser never sees the
  * server's address or the session token: the token lives in an httpOnly cookie.
  */
-export async function api(path: string, init: { method?: string; body?: unknown; token?: string | null; site?: boolean } = {}) {
+export async function api(path: string, init: { method?: string; body?: unknown; token?: string | null } = {}) {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (init.token) headers.Authorization = `Bearer ${init.token}`;
-  if (init.site && process.env.RUXIP_SITE_SECRET) headers["X-Ruxip-Site"] = process.env.RUXIP_SITE_SECRET;
+  // Every call says it's the website (shared secret) and whose request it is, so the server's
+  // sign-in limits count each visitor separately instead of everyone as the website's one IP.
+  if (process.env.RUXIP_SITE_SECRET) {
+    headers["X-Ruxip-Site"] = process.env.RUXIP_SITE_SECRET;
+    const ip = await visitorIp();
+    if (ip) headers["X-Ruxip-Client-IP"] = ip;
+  }
   try {
     const res = await fetch(site.apiUrl + path, {
       method: init.method ?? (init.body ? "POST" : "GET"),
@@ -33,6 +39,17 @@ export async function api(path: string, init: { method?: string; body?: unknown;
     return { ok: res.ok, status: res.status, data };
   } catch {
     return { ok: false, status: 503, data: { error: { message: "Ruxip's server can't be reached right now. Try again in a minute." } } };
+  }
+}
+
+/** The visitor's address as the host saw it (Vercel puts it first in x-forwarded-for). */
+export async function visitorIp(): Promise<string | null> {
+  try {
+    const h = await requestHeaders();
+    const ip = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0];
+    return ip?.trim().slice(0, 63) || null;
+  } catch {
+    return null;   // outside a request (build time)
   }
 }
 

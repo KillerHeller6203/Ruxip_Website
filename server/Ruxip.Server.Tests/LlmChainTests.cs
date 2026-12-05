@@ -24,6 +24,14 @@ public class LlmChainTests
         => Assert.Throws<LlmUnavailableException>(() => LlmChain.Build(Opts("anthropic", "")));
 
     [Fact]
-    public void Unknown_provider_is_refused()
-        => Assert.Throws<LlmUnavailableException>(() => LlmChain.Build(Opts("mystery", "")));
+    public void Blank_unknown_or_claude_mean_anthropic_like_before()
+    {
+        foreach (var name in new[] { "", "claude", "Anthropic", "mystery" })
+            Assert.IsType<AnthropicProvider>(LlmChain.Build(Opts(name, "", "a-key")));
+        Assert.IsType<OpenAiProvider>(LlmChain.Build(Opts("gpt", "", "", "o-key")));
+    }
+
+    [Fact]
+    public void A_fallback_with_a_key_is_used_when_the_main_one_has_none()
+        => Assert.IsType<OpenAiProvider>(LlmChain.Build(Opts("anthropic", "openai", "", "o-key")));
 }

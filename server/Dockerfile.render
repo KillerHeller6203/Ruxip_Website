@@ -6,6 +6,11 @@
 # (a token that can read that repo; if the repo is public you can leave the token out).
 # The host passes its environment variables to the build, which is how this reaches the ARG below.
 #
+# IMPORTANT: users, orders and the signing key live in /data. Mount a persistent disk there
+# (on Render: a Disk with mount path /data, which needs a paid instance). Without one, every
+# restart or deploy wipes all accounts and signs everyone out. The server logs a warning when
+# it has to create a new signing key, which is the tell-tale sign.
+#
 # Runtime settings are the same as in Dockerfile: Server__Database, Server__AnthropicApiKey,
 # Server__WebsiteUrl, Server__WebsiteSecret, Email__*, Billing__*.
 

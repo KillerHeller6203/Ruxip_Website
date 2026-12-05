@@ -120,7 +120,7 @@ public static class AccountEndpoints
         // app that's waiting on its loopback address. Only the website (shared secret) may ask.
         app.MapPost("/v1/auth/browser/approve", async (HttpRequest req, ServerOptions o, TokenService tokens, UserStore users, BrowserFlow flow) =>
         {
-            if (o.WebsiteSecret.Length == 0 || req.Headers["X-Ruxip-Site"].ToString() != o.WebsiteSecret) return Error(403, "Not allowed.");
+            if (!IsWebsite(req, o)) return Error(403, "Not allowed.");
             if (Me(req, tokens, users) is not { } user) return Error(401, "Sign in again.");
             var body = await ReadJsonAsync(req);
             var redirectUri = Str(body, "redirect_uri");

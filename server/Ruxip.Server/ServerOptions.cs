@@ -56,4 +56,7 @@ public sealed class ServerOptions
 
     /// <summary>OpenAI's speech-to-text model for the app's microphone (needs OpenAiApiKey).</summary>
     public string TranscribeModel { get; set; } = "gpt-4o-mini-transcribe";
+
+    /// <summary>How much of the daily allowance one minute of speech uses (see VoiceEndpoints.CostOf).</summary>
+    public int VoiceTokensPerMinute { get; set; } = 2000;
 }

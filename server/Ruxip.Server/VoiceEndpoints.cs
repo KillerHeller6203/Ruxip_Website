@@ -14,8 +14,19 @@ public static class VoiceEndpoints
 {
     public const long MaxAudioBytes = 10 * 1024 * 1024;   // about 5 minutes at 16 kHz mono
 
-    /// <summary>Counted against the daily allowance, so voice can't be used for free without limit.</summary>
-    public const int TokensPerClip = 300;
+    /// <summary>16 kHz mono 16-bit, what the app sends: 32,000 bytes a second.</summary>
+    public const int WavBytesPerSecond = 32_000;
+
+    /// <summary>
+    /// What a clip costs from the daily allowance: Server:VoiceTokensPerMinute for each minute of
+    /// audio (rounded up to the second), at least 100. With the defaults (2,000 a minute, 60,000 a
+    /// day on Free) a free account gets about 30 minutes of speech a day at most.
+    /// </summary>
+    public static int CostOf(long wavBytes, int tokensPerMinute)
+    {
+        var seconds = Math.Ceiling(Math.Max(0, wavBytes - 44) / (double)WavBytesPerSecond);
+        return (int)Math.Max(100, Math.Ceiling(seconds / 60.0 * tokensPerMinute));
+    }
 
     public static void MapVoice(this WebApplication app)
     {
@@ -33,14 +44,16 @@ public static class VoiceEndpoints
             if (req.ContentLength is > MaxAudioBytes) return Error(413, "That recording is too long.");
             if (!req.HasFormContentType) return Error(400, "Send the audio as a form.");
 
-            var limit = DailyLimitFor(user, o);
-            if (!users.TryConsumeQuota(userId, 0, limit, out var usedToday) || (limit > 0 && usedToday + TokensPerClip > limit))
-                return Error(402, "You've used today's allowance. It resets at midnight UTC.");
-
             var form = await req.ReadFormAsync(ct);
             var file = form.Files.GetFile("file");
             if (file is null || file.Length == 0) return Error(400, "No audio was sent.");
             if (file.Length > MaxAudioBytes) return Error(413, "That recording is too long.");
+
+            // Charged by length, checked before paying the speech service.
+            var cost = CostOf(file.Length, o.VoiceTokensPerMinute);
+            var limit = DailyLimitFor(user, o);
+            if (!users.TryConsumeQuota(userId, 0, limit, out var usedToday) || (limit > 0 && usedToday + cost > limit))
+                return Error(402, "You've used today's allowance. It resets at midnight UTC.");
 
             using var upstream = new MultipartFormDataContent();
             var audio = new StreamContent(file.OpenReadStream());
@@ -64,12 +77,13 @@ public static class VoiceEndpoints
                     log.LogWarning("Transcription failed: {Status}", (int)response.StatusCode);
                     return Error(502, "The speech service didn't answer. Try again.");
                 }
-                users.TryConsumeQuota(userId, TokensPerClip, limit, out _);
+                users.TryConsumeQuota(userId, cost, limit, out _);
                 return Results.Content(body, "application/json");
             }
-            catch (HttpRequestException ex)
+            catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
             {
-                log.LogWarning(ex, "Transcription unreachable");
+                // Unreachable, or our 60-second timeout: busy, not broken.
+                log.LogWarning(ex, "Transcription unreachable or timed out");
                 return Error(503, "The speech service is busy. Try again in a moment.");
             }
         }).DisableAntiforgery();

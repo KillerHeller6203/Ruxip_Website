@@ -48,41 +48,71 @@ public sealed class SqliteDocs<T> : IDocStore<T>
         cmd.ExecuteNonQuery();
     }
 
+    /// <summary>Rows that could not be read on the last load. Saving leaves them alone instead of deleting them.</summary>
+    private readonly HashSet<string> _unreadable = [];
+
     public List<T> Load()
     {
         var list = new List<T>();
+        _unreadable.Clear();
         using var conn = _db.Open();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"SELECT json FROM {_table}";
+        cmd.CommandText = $"SELECT key, json FROM {_table}";
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
-            try { if (JsonSerializer.Deserialize<T>(reader.GetString(0), Json) is { } item) list.Add(item); }
-            catch (JsonException) { /* one bad row must not hide the rest */ }
+            var rowKey = reader.GetString(0);
+            try
+            {
+                if (JsonSerializer.Deserialize<T>(reader.GetString(1), Json) is { } item) list.Add(item);
+                else _unreadable.Add(rowKey);
+            }
+            catch (JsonException ex)
+            {
+                // Kept in the table (see Save) and reported, never silently dropped.
+                _unreadable.Add(rowKey);
+                Console.Error.WriteLine($"warn: {_table} row \"{rowKey}\" could not be read and is left as it is: {ex.Message}");
+            }
         }
         return list;
     }
 
+    /// <summary>
+    /// Makes the table hold exactly these records: deletes the rows that are gone, writes the rest.
+    /// Rows that could not be read are kept, so a format problem never turns into lost data.
+    /// </summary>
     public void Save(List<T> items)
     {
+        var keep = items.Select(_key).ToHashSet();
         using var conn = _db.Open();
         using var tx = conn.BeginTransaction();
 
-        using (var clear = conn.CreateCommand())
+        var existing = new List<string>();
+        using (var list = conn.CreateCommand())
         {
-            clear.Transaction = tx;
-            clear.CommandText = $"DELETE FROM {_table}";
-            clear.ExecuteNonQuery();
+            list.Transaction = tx;
+            list.CommandText = $"SELECT key FROM {_table}";
+            using var reader = list.ExecuteReader();
+            while (reader.Read()) existing.Add(reader.GetString(0));
+        }
+
+        foreach (var gone in existing.Where(k => !keep.Contains(k) && !_unreadable.Contains(k)))
+        {
+            using var delete = conn.CreateCommand();
+            delete.Transaction = tx;
+            delete.CommandText = $"DELETE FROM {_table} WHERE key = $k";
+            Add(delete, "$k", gone);
+            delete.ExecuteNonQuery();
         }
 
         foreach (var item in items)
         {
-            using var insert = conn.CreateCommand();
-            insert.Transaction = tx;
-            insert.CommandText = $"INSERT OR REPLACE INTO {_table} (key, json) VALUES ($k, $j)";
-            Add(insert, "$k", _key(item));
-            Add(insert, "$j", JsonSerializer.Serialize(item, Json));
-            insert.ExecuteNonQuery();
+            using var upsert = conn.CreateCommand();
+            upsert.Transaction = tx;
+            upsert.CommandText = $"INSERT OR REPLACE INTO {_table} (key, json) VALUES ($k, $j)";
+            Add(upsert, "$k", _key(item));
+            Add(upsert, "$j", JsonSerializer.Serialize(item, Json));
+            upsert.ExecuteNonQuery();
         }
 
         tx.Commit();

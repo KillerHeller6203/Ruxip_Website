@@ -100,14 +100,17 @@ app.MapAuth();
 app.MapPlan();
 app.MapVoice();
 
-var hasRelayKey = options.Provider.Equals("openai", StringComparison.OrdinalIgnoreCase)
-    ? !string.IsNullOrWhiteSpace(options.OpenAiApiKey)
-    : !string.IsNullOrWhiteSpace(options.AnthropicApiKey);
-
-if (!hasRelayKey)
+if (TokenService.CreatedNewKey)
     app.Logger.LogWarning(
-        "No {Provider} API key is configured, so /v1/plan will answer 503. Sign-in still works.",
-        options.Provider);
+        "Created a new signing key in {Dir}. If this happens on every restart, the data folder is not on a " +
+        "persistent disk: users, orders and sign-ins are being lost. Mount a disk there.", options.DataDirectory);
+
+// Same rule as the relay itself (LlmChain), so this line always explains what /v1/plan will do.
+var chain = LlmChain.Order(options);
+if (chain.Count == 0)
+    app.Logger.LogWarning("No AI provider has an API key, so /v1/plan will answer 503. Sign-in still works.");
+else
+    app.Logger.LogInformation("AI providers in order: {Chain}.", string.Join(" → ", chain));
 
 app.Logger.LogInformation(
     "{Service} ready. Password sign-in {Password}. Email {Email}. Daily limit {Limit:N0} tokens.",

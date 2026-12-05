@@ -21,7 +21,9 @@ FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
 COPY --from=build /out .
 
-# Records live in /data, which should be a volume so they survive a redeploy.
+# Records live in /data, which MUST be a volume (persistent disk): without one every redeploy
+# wipes users, orders and the signing key (everyone is signed out). Server/Dockerfile.dockerignore
+# keeps local data folders out of the image.
 ENV ASPNETCORE_URLS=http://+:8080 \
     ASPNETCORE_ENVIRONMENT=Production \
     Server__DataDirectory=/data

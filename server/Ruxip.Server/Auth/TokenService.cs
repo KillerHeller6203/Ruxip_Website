@@ -75,6 +75,9 @@ public sealed class TokenService(byte[] signingKey, TimeSpan lifetime)
     /// Loads the signing secret, creating one on first run. Keeping it on disk means
     /// tokens survive a restart; losing the file just signs everyone out.
     /// </summary>
+    /// <summary>True after <see cref="LoadOrCreateKey"/> had to make a new key (everyone signed in before is signed out).</summary>
+    public static bool CreatedNewKey { get; private set; }
+
     public static byte[] LoadOrCreateKey(string path)
     {
         if (File.Exists(path))
@@ -83,6 +86,7 @@ public sealed class TokenService(byte[] signingKey, TimeSpan lifetime)
             if (existing.Length >= 32) return existing;
         }
 
+        CreatedNewKey = true;
         var key = RandomNumberGenerator.GetBytes(64);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         File.WriteAllBytes(path, key);

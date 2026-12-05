@@ -4,7 +4,7 @@ using Ruxip.Server.Auth;
 namespace Ruxip.Server;
 
 /// <summary>Small helpers shared by every endpoint file.</summary>
-internal static class Http
+public static class Http
 {
     public static IResult Html(string html, int status = 200) =>
         Results.Content(html, "text/html; charset=utf-8", System.Text.Encoding.UTF8, status);
@@ -29,7 +29,42 @@ internal static class Http
         return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : null;
     }
 
-    public static string ClientIp(HttpRequest req) => req.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    public const string SiteHeader = "X-Ruxip-Site";
+    public const string ClientIpHeader = "X-Ruxip-Client-IP";
+
+    /// <summary>
+    /// The person's IP, for rate limits. Three cases:
+    /// - The website's own server calls us for its visitors. It proves itself with the shared
+    ///   secret and passes the visitor's IP; without this every website visitor would share one
+    ///   limit (the website's IP) and one person could lock everyone out.
+    /// - Behind a hosting proxy (Render, Fly, a load balancer) the connection comes from the proxy;
+    ///   the proxy appends the real address as the LAST entry of X-Forwarded-For. Earlier entries
+    ///   are whatever the client sent, so they are ignored.
+    /// - Otherwise, the connection's own address.
+    /// </summary>
+    public static string ClientIp(HttpRequest req)
+    {
+        var o = req.HttpContext.RequestServices.GetService<ServerOptions>();
+        if (o is not null && IsWebsite(req, o) && req.Headers[ClientIpHeader].ToString() is { Length: > 0 and < 64 } visitor)
+            return "site:" + visitor.Trim();
+
+        var forwarded = req.Headers["X-Forwarded-For"].ToString();
+        if (forwarded.Length > 0)
+        {
+            var last = forwarded.Split(',')[^1].Trim();
+            if (last.Length is > 0 and < 64) return last;
+        }
+        return req.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    }
+
+    /// <summary>The request carries the website's shared secret (compared in fixed time).</summary>
+    public static bool IsWebsite(HttpRequest req, ServerOptions o)
+    {
+        if (o.WebsiteSecret.Length == 0) return false;
+        var sent = System.Text.Encoding.UTF8.GetBytes(req.Headers[SiteHeader].ToString());
+        var want = System.Text.Encoding.UTF8.GetBytes(o.WebsiteSecret);
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(sent, want);
+    }
 
     public static bool LooksLikeEmail(string? s)
     {
