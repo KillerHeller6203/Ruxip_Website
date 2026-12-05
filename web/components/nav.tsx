@@ -38,7 +38,7 @@ export function Nav() {
 
           <ul className="hidden md:flex items-center gap-1">
             {nav.map((item) => {
-              const active = item.href !== "/#features" && path.startsWith(item.href);
+              const active = !item.href.includes("#") && path.startsWith(item.href);
               return (
                 <li key={item.href}>
                   <Link

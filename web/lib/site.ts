@@ -13,7 +13,9 @@ export const site = {
   supportEmail: "support@ruxip.app",
   download: {
     version: process.env.NEXT_PUBLIC_APP_VERSION ?? "0.9.0",
-    url: process.env.NEXT_PUBLIC_DOWNLOAD_URL ?? "/download/RuxipSetup.exe",
+    // Empty until there is an installer to host: the download button then says "coming soon"
+    // instead of leading to a missing file.
+    url: process.env.NEXT_PUBLIC_DOWNLOAD_URL ?? "",
     size: "84 MB",
     requirements: ["Windows 10 (version 1809 or later) or Windows 11", "64-bit (x64 or Arm64)", "Internet connection for the AI"],
   },

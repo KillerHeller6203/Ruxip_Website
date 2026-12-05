@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { LinkFixes } from "@/components/link-fixes";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "@fontsource/instrument-serif/400-italic.css";
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="main">{children}</main>
         <Footer />
         <div className="grain" aria-hidden />
+        <LinkFixes />
       </body>
     </html>
   );

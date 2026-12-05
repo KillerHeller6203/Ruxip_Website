@@ -7,6 +7,13 @@ import { WindowsIcon, Check } from "@/components/icons";
 /** The big download button: a short progress sweep so the click feels answered. */
 export function DownloadButton({ url }: { url: string }) {
   const [state, setState] = useState<"idle" | "starting" | "started">("idle");
+  if (!url) {
+    return (
+      <span aria-disabled className="btn btn-leaf h-14 min-w-[280px] cursor-not-allowed px-8 text-[16px] opacity-60">
+        <WindowsIcon className="size-[18px]" /> Download coming soon
+      </span>
+    );
+  }
   return (
     <a
       href={url}
