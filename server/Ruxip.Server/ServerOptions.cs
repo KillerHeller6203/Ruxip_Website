@@ -43,6 +43,12 @@ public sealed class ServerOptions
     /// <summary>Which provider the relay uses. "anthropic" or "openai".</summary>
     public string Provider { get; set; } = "anthropic";
 
+    /// <summary>
+    /// Providers to fall back on, in order, when the main one is down or out of credit — for example
+    /// "openai". Only providers that have a key are used. Empty means no fallback.
+    /// </summary>
+    public string Fallbacks { get; set; } = "";
+
     public string AnthropicApiKey { get; set; } = "";
     public string AnthropicModel { get; set; } = "claude-sonnet-5-5";
     public string OpenAiApiKey { get; set; } = "";

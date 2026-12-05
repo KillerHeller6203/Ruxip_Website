@@ -52,10 +52,7 @@ else
 
 // Lazy on purpose: see the remarks on PlanRelay. Constructing this at injection
 // time turns a missing API key into a 500 on every request, auth check included.
-builder.Services.AddSingleton(_ => new Lazy<ILlmProvider>(() =>
-    options.Provider.Equals("openai", StringComparison.OrdinalIgnoreCase)
-        ? new OpenAiProvider(options.OpenAiApiKey, options.OpenAiModel)
-        : new AnthropicProvider(options.AnthropicApiKey, options.AnthropicModel)));
+builder.Services.AddSingleton(_ => new Lazy<ILlmProvider>(() => LlmChain.Build(options)));
 
 builder.Services.AddSingleton<PlanRelay>();
 
