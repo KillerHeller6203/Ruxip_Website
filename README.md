@@ -52,9 +52,29 @@ To make the app's **Sign in** open the website, set `Server:WebsiteUrl` to `http
 
 Pro is paid for a month or a year at a time and doesn't renew automatically.
 
+## Tests
+
+```
+cd web && npm test            # website helpers (prices, changelog, errors)
+cd server && dotnet test      # server (includes the SQLite database tests)
+```
+
+GitHub Actions runs both on every push (`.github/workflows/ci.yml`). The server job also checks
+out the app repo for Core; if that repo is private, add a repository secret `APP_REPO_TOKEN`.
+
+## Database
+
+By default users, orders and tickets live in JSON files. Set `Server:Database` to `sqlite` to keep
+them in one database file (`data/ruxip.db`) instead. The first start copies what's in the old files.
+
+## Deploy
+
+`server/Dockerfile` builds the server (see the top of the file for the commands; run them from the
+folder that holds both repos). Keep `/data` on a volume. The website deploys as a normal Next.js app.
+
 ## Before going live
 
 - Real email (SMTP) for sign-in codes — the server refuses to start in Production without it.
-- Swap the JSON user and order files for a database once there are real users.
+- Switch `Server:Database` to `sqlite` (and back up `data/ruxip.db`).
 - Have a lawyer read `web/app/privacy` and `web/app/terms`; set the refund policy you want.
 - Host: the website on Vercel (or any Node host), the server on any .NET 8 host, both on HTTPS.
