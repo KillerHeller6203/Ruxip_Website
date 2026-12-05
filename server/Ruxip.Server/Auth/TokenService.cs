@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace AiWindowsHelper.Server.Auth;
+namespace Ruxip.Server.Auth;
 
 /// <summary>
 /// Issues and checks the bearer tokens the desktop app carries.

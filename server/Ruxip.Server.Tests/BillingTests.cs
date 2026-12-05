@@ -1,8 +1,8 @@
-using AiWindowsHelper.Server;
-using AiWindowsHelper.Server.Auth;
-using AiWindowsHelper.Server.Billing;
+using Ruxip.Server;
+using Ruxip.Server.Auth;
+using Ruxip.Server.Billing;
 
-namespace AiWindowsHelper.Server.Tests;
+namespace Ruxip.Server.Tests;
 
 public class BillingTests : IDisposable
 {

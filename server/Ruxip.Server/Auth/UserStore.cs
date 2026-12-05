@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace AiWindowsHelper.Server.Auth;
+namespace Ruxip.Server.Auth;
 
 public sealed class UserRecord
 {

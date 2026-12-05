@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace AiWindowsHelper.Server;
+namespace Ruxip.Server;
 
 /// <summary>
 /// A fixed-window counter keyed by whatever you pass in — an IP, an email, a user id.

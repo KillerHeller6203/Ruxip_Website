@@ -1,8 +1,9 @@
 using System.Text.Json;
-using AiWindowsHelper.Server.Auth;
-using AiWindowsHelper.Server.Billing;
+using Ruxip.Server.Auth;
+using Ruxip.Server.Billing;
+using static Ruxip.Server.Http;
 
-namespace AiWindowsHelper.Server;
+namespace Ruxip.Server;
 
 /// <summary>
 /// What the website needs: who am I, delete me, buy Pro, Razorpay's webhook, the latest
@@ -146,15 +147,4 @@ public static class AccountEndpoints
         var user = id is null ? null : users.FindById(id);
         return user is { Blocked: false } ? user : null;
     }
-
-    private static IResult Error(int status, string message) => Results.Json(new { error = new { message } }, statusCode: status);
-
-    private static async Task<JsonElement> ReadJsonAsync(HttpRequest req)
-    {
-        try { return await JsonSerializer.DeserializeAsync<JsonElement>(req.Body); }
-        catch (JsonException) { return default; }
-    }
-
-    private static string? Str(JsonElement el, string name) =>
-        el.ValueKind == JsonValueKind.Object && el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }

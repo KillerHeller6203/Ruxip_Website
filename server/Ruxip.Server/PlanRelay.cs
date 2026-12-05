@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AiWindowsHelper.Core.Planning;
 
-namespace AiWindowsHelper.Server;
+namespace Ruxip.Server;
 
 /// <summary>
 /// The LLM relay. Takes the neutral conversation the app sends, calls the real

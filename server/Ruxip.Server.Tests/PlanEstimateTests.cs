@@ -1,8 +1,8 @@
 using System.Text.Json;
-using AiWindowsHelper.Server;
+using Ruxip.Server;
 using Xunit;
 
-namespace AiWindowsHelper.Server.Tests;
+namespace Ruxip.Server.Tests;
 
 public class PlanEstimateTests
 {

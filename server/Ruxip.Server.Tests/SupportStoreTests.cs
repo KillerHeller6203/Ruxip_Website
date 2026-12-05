@@ -1,6 +1,6 @@
-using AiWindowsHelper.Server.Support;
+using Ruxip.Server.Support;
 
-namespace AiWindowsHelper.Server.Tests;
+namespace Ruxip.Server.Tests;
 
 /// <summary>
 /// Support tickets: who may read and answer them, and what is stored. A mistake here leaks

@@ -1,7 +1,7 @@
-using AiWindowsHelper.Server;
-using AiWindowsHelper.Server.Auth;
+using Ruxip.Server;
+using Ruxip.Server.Auth;
 
-namespace AiWindowsHelper.Server.Tests;
+namespace Ruxip.Server.Tests;
 
 /// <summary>
 /// The four pieces of the sign-in server where a mistake is a security hole rather

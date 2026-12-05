@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace AiWindowsHelper.Server.Support;
+namespace Ruxip.Server.Support;
 
 public sealed class SupportMessage
 {

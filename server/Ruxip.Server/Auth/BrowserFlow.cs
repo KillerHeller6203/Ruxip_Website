@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Security.Cryptography;
 
-namespace AiWindowsHelper.Server.Auth;
+namespace Ruxip.Server.Auth;
 
 /// <summary>
 /// The browser half of sign-in: the pages the user sees, and the short-lived codes

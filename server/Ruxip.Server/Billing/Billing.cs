@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace AiWindowsHelper.Server.Billing;
+namespace Ruxip.Server.Billing;
 
 public sealed class BillingOptions
 {

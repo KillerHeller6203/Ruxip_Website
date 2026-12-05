@@ -1,6 +1,6 @@
-using AiWindowsHelper.Server.Support;
+using Ruxip.Server.Support;
 
-namespace AiWindowsHelper.Server.Tests;
+namespace Ruxip.Server.Tests;
 
 /// <summary>Crash reports from the apps: kept small, newest first, and trimmed so one odd report can't fill the disk.</summary>
 public class CrashLogTests : IDisposable

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Mail;
 
-namespace AiWindowsHelper.Server.Auth;
+namespace Ruxip.Server.Auth;
 
 public interface IEmailSender
 {

@@ -1,4 +1,4 @@
-namespace AiWindowsHelper.Server;
+namespace Ruxip.Server;
 
 public sealed class ServerOptions
 {

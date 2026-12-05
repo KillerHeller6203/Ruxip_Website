@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace AiWindowsHelper.Server.Support;
+namespace Ruxip.Server.Support;
 
 /// <summary>One crash as the app sends it (already scrubbed of names and paths on the PC).</summary>
 public sealed record CrashEntry(string Id, DateTimeOffset When, string AppVersion, string Windows, string Where, string Type, string Message, string Stack)

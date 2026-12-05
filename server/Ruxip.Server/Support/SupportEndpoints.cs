@@ -2,9 +2,9 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using AiWindowsHelper.Server.Auth;
+using Ruxip.Server.Auth;
 
-namespace AiWindowsHelper.Server.Support;
+namespace Ruxip.Server.Support;
 
 public sealed class SupportOptions
 {

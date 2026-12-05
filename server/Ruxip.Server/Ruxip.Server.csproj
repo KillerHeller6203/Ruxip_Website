@@ -13,7 +13,7 @@
   -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
-    <RootNamespace>AiWindowsHelper.Server</RootNamespace>
+    <RootNamespace>Ruxip.Server</RootNamespace>
     <UserSecretsId>ai-windows-helper-server</UserSecretsId>
     <AssemblyName>Ruxip.Server</AssemblyName>
     <RuxipCoreProject Condition="'$(RuxipCoreProject)' == ''">$(MSBuildThisFileDirectory)..\..\..\ai-windows-helper\src\AiWindowsHelper.Core\AiWindowsHelper.Core.csproj</RuxipCoreProject>

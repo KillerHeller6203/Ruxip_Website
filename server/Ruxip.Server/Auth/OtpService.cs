@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace AiWindowsHelper.Server.Auth;
+namespace Ruxip.Server.Auth;
 
 /// <summary>
 /// Six-digit email codes, held in memory.
