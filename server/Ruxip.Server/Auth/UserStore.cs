@@ -25,6 +25,15 @@ public sealed class UserRecord
     public DateTimeOffset? PlanUntil { get; set; }
 
     public bool IsPro(DateTimeOffset now) => Plan == "pro" && PlanUntil > now;
+
+    /// <summary>The name shown in the app, chosen by the user. Null = use the email.</summary>
+    public string? DisplayName { get; set; }
+
+    /// <summary>The user's picture: a small PNG or JPEG, base64. Null = none.</summary>
+    public string? Avatar { get; set; }
+
+    /// <summary>When the name or picture last changed, so each PC can tell whether its copy is older.</summary>
+    public DateTimeOffset? ProfileUpdatedAt { get; set; }
 }
 
 /// <summary>
@@ -90,6 +99,20 @@ public sealed class UserStore(IDocStore<UserRecord> docs)
             var from = user.IsPro(now) ? user.PlanUntil!.Value : now;
             user.Plan = "pro";
             user.PlanUntil = from + period;
+            Save();
+            return user;
+        }
+    }
+
+    /// <summary>Changes the user's name and/or picture. Returns the updated user, or null when there is none.</summary>
+    public UserRecord? UpdateProfile(string userId, Action<UserRecord> change, DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            var user = Load().Values.FirstOrDefault(u => u.Id == userId);
+            if (user is null) return null;
+            change(user);
+            user.ProfileUpdatedAt = now;
             Save();
             return user;
         }

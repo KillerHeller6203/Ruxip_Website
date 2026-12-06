@@ -27,7 +27,43 @@ public static class AccountEndpoints
                 usedToday,
                 dailyLimit = user.IsPro(now) ? o.ProDailyTokenLimit : o.DailyTokenLimit,
                 payments = orders.ForUser(user.Id).Take(12).Select(p => new { date = p.PaidAt, amount = p.AmountPaise / 100.0, period = p.Period, id = p.PaymentId }),
+                displayName = user.DisplayName,
+                hasAvatar = user.Avatar is not null,
+                profileUpdatedAt = user.ProfileUpdatedAt,
             });
+        });
+
+        // The name and picture, so they follow the account to every PC (the desktop app syncs them).
+        app.MapPut("/v1/me/profile", async (HttpRequest req, TokenService tokens, UserStore users) =>
+        {
+            if (Me(req, tokens, users) is not { } user) return Error(401, "Sign in again.");
+            if (req.ContentLength > Profile.MaxRequestBytes) return Error(413, "That picture is too big.");
+            var body = await ReadJsonAsync(req);
+            if (body.ValueKind != JsonValueKind.Object) return Error(400, "Send a name or a picture.");
+
+            string? name = null, avatar = null;
+            var setName = body.TryGetProperty("displayName", out _);
+            var setAvatar = body.TryGetProperty("avatar", out _);
+            if (setName && !Profile.TryName(Str(body, "displayName"), out name)) return Error(400, "Names can be up to 60 characters.");
+            if (setAvatar && !Profile.TryPicture(Str(body, "avatar"), out avatar)) return Error(400, "The picture must be a PNG or JPEG under 96 KB.");
+            if (!setName && !setAvatar) return Error(400, "Send a name or a picture.");
+
+            var updated = users.UpdateProfile(user.Id, u =>
+            {
+                if (setName) u.DisplayName = name;
+                if (setAvatar) u.Avatar = avatar;
+            }, DateTimeOffset.UtcNow);
+            return updated is null
+                ? Error(401, "Sign in again.")
+                : Results.Ok(new { displayName = updated.DisplayName, hasAvatar = updated.Avatar is not null, profileUpdatedAt = updated.ProfileUpdatedAt });
+        });
+
+        app.MapGet("/v1/me/avatar", (HttpRequest req, TokenService tokens, UserStore users) =>
+        {
+            if (Me(req, tokens, users) is not { } user) return Error(401, "Sign in again.");
+            if (user.Avatar is null) return Error(404, "No picture.");
+            var bytes = Convert.FromBase64String(user.Avatar);
+            return Results.File(bytes, Profile.IsPng(bytes) ? "image/png" : "image/jpeg");
         });
 
         app.MapDelete("/v1/me", (HttpRequest req, TokenService tokens, UserStore users, OrderStore orders, Support.SupportStore support) =>
