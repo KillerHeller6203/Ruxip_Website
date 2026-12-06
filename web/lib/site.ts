@@ -23,7 +23,9 @@ export const site = {
     requirements: ["Windows 10 (version 1809 or later) or Windows 11", "64-bit (x64 or Arm64)", "Internet connection for the AI"],
   },
   stats: [
-    { value: "165", label: "things it can do on your PC" },
+    // 163 kinds of action + 120 Windows settings + 20 PC readouts (the settings and readouts each
+    // go through one action, so those two aren't counted twice): 303. Shown as "300+".
+    { value: "300", suffix: "+", label: "things it can do on your PC" },
     { value: "35", label: "languages, from Bengali to Swahili" },
     { value: "0", label: "admin rights needed" },
   ],

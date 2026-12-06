@@ -163,7 +163,7 @@ export function Bento() {
         </Reveal>
 
         <div className="mt-14 grid gap-4 md:grid-cols-3">
-          <Reveal className="md:col-span-2"><Card icon={Sliders} title="Settings in one sentence" body="Brightness, sound, Wi-Fi, Bluetooth, dark mode, power, the taskbar, the mouse. About 130 switches, each read back after it's set and easy to undo." className="h-full"><Toggles /></Card></Reveal>
+          <Reveal className="md:col-span-2"><Card icon={Sliders} title="Settings in one sentence" body="Brightness, sound, Wi-Fi, Bluetooth, dark mode, power, the taskbar, the mouse. Over 120 settings, each read back after it's set and easy to undo." className="h-full"><Toggles /></Card></Reveal>
           <Reveal delay={0.05}><Card icon={Globe} title="Speaks your language" body="35 languages, including Bengali, Hindi, Tamil, Telugu, Marathi and Gujarati." className="h-full"><Languages /></Card></Reveal>
           <Reveal><Card icon={Folder} title="Files, tidied" body="Sort folders by type, find duplicates and big files, zip, rename, and bring things back from the Recycle Bin." className="h-full"><Files /></Card></Reveal>
           <Reveal delay={0.05}><Card icon={Apps} title="Apps and windows" body="Open, close and restart apps, snap windows to halves and quarters, move them between screens." className="h-full"><Windows /></Card></Reveal>

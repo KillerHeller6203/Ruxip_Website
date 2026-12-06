@@ -6,7 +6,7 @@ export const changelog: { version: string; date: string; title: string; items: s
     title: "Your screen, your windows, your settings",
     items: [
       "Ask “what does this error say?” and Ruxip reads the window and explains it. Password-looking lines stay on your screen.",
-      "About 130 settings from chat, now including touchpad gestures, what the lid and power button do, battery thresholds, dark mode for apps and Windows separately, Storage Sense and AutoPlay.",
+      "Over 120 settings from chat, now including touchpad gestures, what the lid and power button do, battery thresholds, dark mode for apps and Windows separately, Storage Sense and AutoPlay.",
       "Rotate the screen, choose the main screen and turn HDR on. Each goes back by itself unless you keep it.",
       "Snap windows to halves and quarters, keep one on top, bring back a window stuck off-screen, minimise everything and bring it back.",
       "Music controls, notification settings per app, a solid background colour and the right graphics card per game.",
