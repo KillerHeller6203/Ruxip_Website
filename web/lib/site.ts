@@ -15,12 +15,13 @@ export const site = {
   apiUrl: process.env.RUXIP_API_URL ?? "http://localhost:5080",
   supportEmail: "support@ruxip.app",
   download: {
-    version: process.env.NEXT_PUBLIC_APP_VERSION ?? "0.9.0",
-    // Empty until there is an installer to host: the download button then says "coming soon"
-    // instead of leading to a missing file.
-    url: process.env.NEXT_PUBLIC_DOWNLOAD_URL ?? "",
-    size: "84 MB",
-    requirements: ["Windows 10 (version 1809 or later) or Windows 11", "64-bit (x64 or Arm64)", "Internet connection for the AI"],
+    version: process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0",
+    // The newest RuxipSetup.exe from the public releases repo. "latest" means this link never
+    // changes when a new version is published. Set NEXT_PUBLIC_DOWNLOAD_URL to "" to switch
+    // the button back to "coming soon".
+    url: process.env.NEXT_PUBLIC_DOWNLOAD_URL ?? "https://github.com/KillerHeller6203/Ruxip-Releases/releases/latest/download/RuxipSetup.exe",
+    size: "71 MB",
+    requirements: ["Windows 10 (version 1809 or later) or Windows 11", "64-bit (x64)", "Internet connection for the AI"],
   },
   stats: [
     // 163 kinds of action + 120 Windows settings + 20 PC readouts (the settings and readouts each
