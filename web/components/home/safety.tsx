@@ -44,13 +44,13 @@ export function Safety() {
               </div>
             </div>
           </Reveal>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 auto-rows-fr">
             {points.map((p, i) => (
-              <Reveal key={p.title} delay={i * 0.06}>
-                <Spotlight className="h-full p-6">
-                  <p.icon className="size-5 text-leaf" />
+              <Reveal key={p.title} delay={i * 0.06} className="h-full">
+                <Spotlight className="flex h-full flex-col p-5 sm:p-6">
+                  <p.icon className="size-5 shrink-0 text-leaf" />
                   <h3 className="t-h3 mt-4">{p.title}</h3>
-                  <p className="t-body mt-2">{p.body}</p>
+                  <p className="t-body mt-2 flex-1">{p.body}</p>
                 </Spotlight>
               </Reveal>
             ))}

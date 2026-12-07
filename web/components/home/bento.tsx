@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Spotlight, Reveal } from "../motion";
-import { Apps, Clock, Folder, Globe, Mic, Scan, Sliders } from "../icons";
+import { Apps, Clock, Folder, Globe, Mic, Scan, Sliders, Arrow } from "../icons";
 
 function Card({ icon: Icon, title, body, children, className = "" }: { icon: (p: { className?: string }) => ReactNode; title: string; body: string; children: ReactNode; className?: string }) {
   return (
@@ -152,6 +152,34 @@ function Screen() {
   );
 }
 
+function Phone() {
+  const n = useTick(2200);
+  const bubbles = [
+    { from: "you", text: "set volume to 30" },
+    { from: "bot", text: "Done on DESKTOP-HOME." },
+    { from: "bot", text: "Approve closing Chrome?\nReply YES or NO." },
+  ];
+  const shown = bubbles.slice(0, 1 + (n % bubbles.length));
+  return (
+    <div className="mx-auto flex w-full max-w-[280px] flex-col gap-2 rounded-2xl border border-line bg-white/[0.02] p-4">
+      <div className="mb-1 flex items-center gap-2 text-[12px] text-fg-3">
+        <span className="size-2 rounded-full bg-leaf" /> Telegram · your bot
+      </div>
+      <AnimatePresence initial={false}>
+        {shown.map((b) => (
+          <motion.div key={b.text} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+            className={`max-w-[90%] rounded-2xl px-3 py-2 text-[13px] leading-snug whitespace-pre-line ${b.from === "you" ? "ml-auto bg-leaf/20 text-fg" : "bg-white/[0.05] text-fg-2"}`}>
+            {b.text}
+          </motion.div>
+        ))}
+      </AnimatePresence>
+      <div className="mt-1 flex items-center gap-1 text-[11px] text-fg-3">
+        Same approvals as on the PC <Arrow className="size-3" />
+      </div>
+    </div>
+  );
+}
+
 export function Bento() {
   return (
     <section id="features" className="section scroll-mt-16">
@@ -170,6 +198,7 @@ export function Bento() {
           <Reveal delay={0.1}><Card icon={Mic} title="Talk to it" body="Press the mic and speak. Ruxip answers out loud, and keeps listening until you're done." className="h-full"><Voice /></Card></Reveal>
           <Reveal><Card icon={Clock} title="On a schedule" body="“Night light at 10 pm.” “Clean temp files every Sunday.” Schedules run even after you quit Ruxip." className="h-full"><Schedule /></Card></Reveal>
           <Reveal delay={0.05} className="md:col-span-2"><Card icon={Scan} title="Reads your screen" body="“What does this error say?” Ruxip reads the window, explains it in plain words and suggests the fix. Anything that looks like a password stays on your screen." className="h-full"><Screen /></Card></Reveal>
+          <Reveal className="md:col-span-3"><Card icon={Apps} title="Control from your phone (Telegram)" body="Make a free bot with @BotFather, paste the token once, then text Ruxip from your phone. Approvals still ask YES or NO — nothing auto-runs because it came from Telegram." className="h-full"><Phone /></Card></Reveal>
         </div>
       </div>
     </section>
