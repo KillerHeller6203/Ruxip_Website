@@ -32,7 +32,7 @@ export default function Home() {
           <div className="lg:col-span-4">
             <p className="t-eyebrow">Questions</p>
             <h2 className="t-h2 mt-4">Good to know</h2>
-            <p className="t-body mt-4">Can't find it? Email <a className="text-leaf underline underline-offset-4" href="mailto:support@ruxip.app">support@ruxip.app</a>.</p>
+            <p className="t-body mt-4">Can't find it? Email <a className="text-leaf underline underline-offset-4" href="mailto:support.ruxip.app@gmail.com">support.ruxip.app@gmail.com</a>.</p>
           </div>
           <div className="lg:col-span-8"><Faq /></div>
         </div>

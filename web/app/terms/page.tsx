@@ -44,7 +44,7 @@ export default function TermsPage() {
             <p>These terms are governed by the laws of India.</p>
 
             <h2>Contact</h2>
-            <p><a href="mailto:support@ruxip.app">support@ruxip.app</a></p>
+            <p><a href="mailto:support.ruxip.app@gmail.com">support.ruxip.app@gmail.com</a></p>
           </article>
         </div>
       </section>
