@@ -15,6 +15,13 @@ namespace Ruxip.Server.Auth;
 /// </summary>
 public sealed class TokenService(byte[] signingKey, TimeSpan lifetime)
 {
+    /// <summary>
+    /// When a user last chose "sign out everywhere" (null: never). Set once at start-up from the
+    /// user store, so every endpoint that checks a token also honours it. A token's issue time is
+    /// its expiry minus the lifetime.
+    /// </summary>
+    public Func<string, DateTimeOffset?>? SignedOutAt { get; set; }
+
     public string Issue(string userId)
     {
         var expiry = DateTimeOffset.UtcNow.Add(lifetime).ToUnixTimeSeconds();
@@ -55,7 +62,12 @@ public sealed class TokenService(byte[] signingKey, TimeSpan lifetime)
         if (!long.TryParse(payload[(bar + 1)..], out var expiry)) return null;
         if (DateTimeOffset.FromUnixTimeSeconds(expiry) < DateTimeOffset.UtcNow) return null;
 
-        return payload[..bar];
+        var userId = payload[..bar];
+        if (SignedOutAt?.Invoke(userId) is { } cutoff &&
+            DateTimeOffset.FromUnixTimeSeconds(expiry) - lifetime <= cutoff)
+            return null;
+
+        return userId;
     }
 
     private byte[] Sign(string encoded) =>
@@ -77,6 +89,16 @@ public sealed class TokenService(byte[] signingKey, TimeSpan lifetime)
     /// </summary>
     /// <summary>True after <see cref="LoadOrCreateKey"/> had to make a new key (everyone signed in before is signed out).</summary>
     public static bool CreatedNewKey { get; private set; }
+
+    /// <summary>The key from Server:SigningKey (base64, at least 32 bytes), for hosts whose disk doesn't last.</summary>
+    public static byte[] KeyFromSetting(string base64)
+    {
+        byte[] key;
+        try { key = Convert.FromBase64String(base64.Trim()); }
+        catch (FormatException) { throw new InvalidOperationException("Server:SigningKey must be base64 (make one with: openssl rand -base64 64)."); }
+        if (key.Length < 32) throw new InvalidOperationException("Server:SigningKey is too short: use at least 32 bytes (openssl rand -base64 64).");
+        return key;
+    }
 
     public static byte[] LoadOrCreateKey(string path)
     {

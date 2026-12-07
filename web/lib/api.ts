@@ -9,9 +9,14 @@ export type Me = {
   createdAt: string;
   plan: "free" | "pro";
   planUntil: string | null;
-  usedToday: number;
-  dailyLimit: number;
-  payments: { date: string; amount: number; period: string; id: string }[];
+  /** Today's free (or Pro) credits, and how many of them are used ("2.5"). */
+  dailyCredits: number;
+  dailyCreditsUsed: string;
+  /** Bought credits left ("120", "0") and when they run out. */
+  credits: string;
+  creditsExpireAt: string | null;
+  /** period: "monthly" | "yearly" for Pro, "credits" for a pack (then credits says how many). */
+  payments: { date: string; amount: number; period: string; credits?: number; id: string }[];
 };
 
 /**

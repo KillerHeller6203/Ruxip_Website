@@ -13,6 +13,19 @@ public sealed class ServerOptions
     /// <summary>Where users, orders and tickets are kept: "json" (files, the default) or "sqlite" (one database file).</summary>
     public string Database { get; set; } = "json";
 
+    /// <summary>
+    /// With Database = "postgres": the database's URL (postgres://user:password@host/db) or a
+    /// connection string. Set it as an environment variable (Server__PostgresUrl), never here.
+    /// </summary>
+    public string PostgresUrl { get; set; } = "";
+
+    /// <summary>
+    /// The key that signs sign-in tokens, base64 (at least 32 bytes). Empty: kept in
+    /// DataDirectory/signing.key. Set it (Server__SigningKey) where the disk doesn't last, or
+    /// every restart signs everyone out. Make one with: openssl rand -base64 64
+    /// </summary>
+    public string SigningKey { get; set; } = "";
+
     public string ServiceName { get; set; } = "Ruxip";
 
     /// <summary>Where the user data file, signing key and other state live.</summary>
@@ -25,14 +38,41 @@ public sealed class ServerOptions
     public bool EnablePasswordLogin { get; set; }
 
     /// <summary>
-    /// Tokens one user may spend per UTC day. 0 means unlimited, which you do not
-    /// want facing the public — this is the only thing standing between one
-    /// enthusiastic user and your whole month's budget.
+    /// What one credit is worth in real AI cost, in millionths of a US dollar (5,000 = $0.005).
+    /// Everything is charged in credits (Billing/Credits.cs), so this ties prices to costs.
     /// </summary>
-    public int DailyTokenLimit { get; set; } = 60_000;
+    public int CreditMicroUsd { get; set; } = 5_000;
 
-    /// <summary>Pro's daily allowance. 0 = unlimited.</summary>
-    public int ProDailyTokenLimit { get; set; } = 600_000;
+    /// <summary>
+    /// Free credits each account gets per UTC day, used before any bought credits. 0 = none (bought
+    /// credits only). This is what every free user can cost you a day: 5 × $0.005 = $0.025 at most.
+    /// </summary>
+    public int DailyCredits { get; set; } = 5;
+
+    /// <summary>
+    /// Requests a new PC may make before signing up (POST /v1/auth/trial). 0 switches trying
+    /// without an account off.
+    /// </summary>
+    public int TrialRequests { get; set; } = 5;
+
+    /// <summary>New trial accounts per address per day, and in all per day: what stops trials being farmed for free AI.</summary>
+    public int TrialsPerIpPerDay { get; set; } = 3;
+    public int TrialsPerDay { get; set; } = 500;
+
+    /// <summary>Pro's daily credits (instead of the free ones), used before any bought credits.</summary>
+    public int ProDailyCredits { get; set; } = 20;
+
+    /// <summary>
+    /// What each model costs, in US dollars per million tokens, matched by the start of the model's
+    /// name (the longest match wins). A model not listed is charged at the dearest price here.
+    /// CHECK THESE against the providers' price pages: they set what a credit buys.
+    /// </summary>
+    public Dictionary<string, Billing.ModelPrice> Pricing { get; set; } = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["claude-sonnet"] = new() { Input = 3, Output = 15, CacheRead = 0.3, CacheWrite = 3.75 },
+        ["claude-haiku"] = new() { Input = 1, Output = 5, CacheRead = 0.1, CacheWrite = 1.25 },
+        ["gpt-4o-mini"] = new() { Input = 0.15, Output = 0.6, CacheRead = 0.075, CacheWrite = 0.15 },
+    };
 
     public int TokenLifetimeDays { get; set; } = 30;
 
@@ -65,6 +105,6 @@ public sealed class ServerOptions
     /// <summary>OpenAI's speech-to-text model for the app's microphone (needs OpenAiApiKey).</summary>
     public string TranscribeModel { get; set; } = "gpt-4o-mini-transcribe";
 
-    /// <summary>How much of the daily allowance one minute of speech uses (see VoiceEndpoints.CostOf).</summary>
-    public int VoiceTokensPerMinute { get; set; } = 2000;
+    /// <summary>What one minute of speech-to-text costs, in millionths of a US dollar (see VoiceEndpoints.CostOf).</summary>
+    public int VoiceMicroUsdPerMinute { get; set; } = 3_000;
 }

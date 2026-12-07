@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AiWindowsHelper.Core.Planning;
 using Ruxip.Server.Auth;
+using Ruxip.Server.Billing;
 using static Ruxip.Server.Http;
 
 namespace Ruxip.Server;
@@ -13,7 +14,7 @@ public static class PlanEndpoints
 
         app.MapPost("/v1/plan", async (
             HttpRequest req, TokenService tokens, UserStore users, ServerOptions o,
-            PlanRelay relay, RateLimiter limiter, ILogger<Program> log, CancellationToken ct) =>
+            PlanRelay relay, RateLimiter limiter, Support.MetricsStore metrics, ILogger<Program> log, CancellationToken ct) =>
         {
             var userId = tokens.Validate(BearerToken(req));
             if (userId is null) return Error(401, "Sign in again.");
@@ -24,34 +25,60 @@ public static class PlanEndpoints
             if (!limiter.Allow($"plan:{userId}", 60, TimeSpan.FromMinutes(1)))
                 return Error(429, "You're going too fast. Wait a moment.");
 
-            var limit = DailyLimitFor(user, o);
-            if (!users.TryConsumeQuota(userId, 0, limit, out var usedToday))
-                return Error(402, $"You've used your allowance for today ({limit:N0} tokens). It resets at midnight UTC." +
-                                  (user.IsPro(DateTimeOffset.UtcNow) ? "" : " Pro has ten times more."));
+            var now = DateTimeOffset.UtcNow;
+            var limit = Credits.DailyMilli(user, o);
+            if (!users.TryConsumeQuota(userId, 0, limit, out _) && user.CreditsLeft(now) <= 0)
+                return Error(402, OutOfCredits(user, o, now));
 
             // A screenshot is about 5 MB of base64 at most; anything far bigger is not a real chat.
             if (req.ContentLength is > PlanRelay.MaxBodyBytes) return Error(413, "That request is too big.");
+            LimitBody(req, PlanRelay.MaxBodyBytes);
 
             JsonElement body;
             try { body = await JsonSerializer.DeserializeAsync<JsonElement>(req.Body, cancellationToken: ct); }
             catch (JsonException) { return Error(400, "The request was not valid JSON."); }
 
-            // The provider bills before we learn the real count, so a request that clearly can't fit in
-            // what is left today is refused up front instead of going over the allowance.
-            if (limit > 0 && usedToday + PlanRelay.EstimateTokens(body) > limit)
-                return Error(402, $"This conversation is too long for what's left of today's allowance ({Math.Max(0, limit - usedToday):N0} tokens). Start a new chat, or try again after midnight UTC.");
+            // The provider bills before we learn the real cost, so an estimate is set aside first (daily
+            // credits, then bought ones), in one step with the check so parallel requests can't all slip
+            // through, and swapped for the real cost afterwards. A request that can't fit is refused.
+            // A trial counts what the person asked, not each call: running a plan and answering
+            // afterwards are more calls for the same request.
+            var trialRequest = user.IsTrial && PlanRelay.IsNewRequest(body);
+            if (trialRequest && user.TrialRequests >= o.TrialRequests)
+                return Error(402, TrialOverMessage, TrialOverCode);
 
+            var model = PrimaryModel(o);
+            var estimate = Credits.Estimate(PlanRelay.EstimateTokens(body), model, o);
+            if (users.TryHold(userId, estimate, limit, now) is not { } hold)
+                return Error(402, user.CreditsLeft(now) > 0 || limit - user.UsedToday > 0
+                    ? "This conversation is too long for the credits you have left. Start a new chat, or add credits."
+                    : OutOfCredits(user, o, now));
+
+            var settled = false;
             try
             {
                 var result = await relay.CompleteAsync(body, ct);
-                usedToday = users.RecordUsage(userId, result.EstimatedTokens);   // counted even past the limit
+                var cost = Credits.Charge(result.Usage ?? new TokenUsage(result.EstimatedTokens, 0, model), o);
+                var after = users.Settle(userId, hold, cost, limit, DateTimeOffset.UtcNow) ?? user;   // counted even past the limit
+                settled = true;
+                if (trialRequest) after = users.Update(userId, u => u.TrialRequests++) ?? after;
 
-                var remaining = limit > 0 ? limit - usedToday : int.MaxValue;
-                var quota = limit > 0 && remaining < limit / 5
-                    ? $"About {Math.Max(0, remaining):N0} of today's {limit:N0} tokens left"
-                    : null;
-
-                return Results.Json(PlanRelay.ToJson(result, quota));
+                var newRequest = PlanRelay.IsNewRequest(body);
+                var costUsd = Credits.CostMicroUsd(result.Usage ?? new TokenUsage(result.EstimatedTokens, 0, model), o);
+                metrics.Change(m =>
+                {
+                    m.AiCalls++;
+                    m.CostMicroUsd += costUsd;
+                    m.Active.Add(Support.MetricsStore.Mark(userId));
+                    if (!newRequest) return;
+                    m.Requests++;
+                    if (user.IsTrial) m.TrialRequests++;
+                    if (user.IsPro(now)) m.ProRequests++;
+                    if (hold.FromCredits > 0) m.CreditRequests++;
+                });
+                var json = PlanRelay.ToJson(result, after.IsTrial ? TrialNote(after, o) : QuotaNote(after, limit, o));
+                if (after.IsTrial) json["trial"] = new System.Text.Json.Nodes.JsonObject { ["left"] = Math.Max(0, o.TrialRequests - after.TrialRequests), ["total"] = o.TrialRequests };
+                return Results.Json(json);
             }
             catch (ArgumentException ex)
             {
@@ -69,6 +96,42 @@ public static class PlanEndpoints
                 log.LogWarning(ex, "Upstream provider error");
                 return Error(503, "The assistant is busy. Try again in a moment.");
             }
+            finally
+            {
+                // Failed or cancelled: give the hold back.
+                if (!settled) users.Settle(userId, hold, 0, limit, DateTimeOffset.UtcNow);
+            }
         });
+    }
+
+    /// <summary>The model the relay tries first, for estimates (the real charge uses the model that answered).</summary>
+    public static string PrimaryModel(ServerOptions o) =>
+        o.Provider.Equals("openai", StringComparison.OrdinalIgnoreCase) ? o.OpenAiModel : o.AnthropicModel;
+
+    public static string OutOfCredits(UserRecord user, ServerOptions o, DateTimeOffset now) =>
+        user.IsPro(now)
+            ? "You've used today's Pro credits. They come back at midnight UTC, or add a credit pack to keep going."
+            : o.DailyCredits > 0
+                ? $"You've used today's {o.DailyCredits} free credits. They come back at midnight UTC, or add credits to keep going."
+                : "You're out of credits. Add a credit pack to keep going.";
+
+    /// <summary>Shown under each answer while trying Ruxip: how many tries are left.</summary>
+    public static string TrialNote(UserRecord user, ServerOptions o)
+    {
+        var left = Math.Max(0, o.TrialRequests - user.TrialRequests);
+        return left == 0
+            ? "That was your last free try. Sign in to keep going: it's free, with free credits every day."
+            : $"{left} of {o.TrialRequests} free tries left. Sign in any time: it's free.";
+    }
+
+    /// <summary>A short note for the app once credits run low: shown under the answer.</summary>
+    public static string? QuotaNote(UserRecord user, int dailyLimit, ServerOptions o)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var dailyLeft = Math.Max(0, dailyLimit - user.UsedToday);
+        var bought = user.CreditsLeft(now);
+        if (dailyLeft > 0 && dailyLeft >= dailyLimit / 5) return null;               // plenty left today
+        if (dailyLeft > 0) return $"{Credits.Show(dailyLeft)} of today's {dailyLimit / Credits.Milli} free credits left";
+        return bought > 0 ? $"Using your credits: {Credits.Show(bought)} left" : null;
     }
 }

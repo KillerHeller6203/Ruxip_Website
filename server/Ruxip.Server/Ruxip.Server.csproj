@@ -28,6 +28,11 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.*" />
   </ItemGroup>
 
+  <!-- The Postgres driver, loaded at start-up only when Server:Database is "postgres"
+       (Persistence/PostgresDocs.cs). -p:UsePostgres=false leaves it out. -->
+  <ItemGroup Condition="'$(UsePostgres)' != 'false'">
+    <PackageReference Include="Npgsql" Version="8.0.*" />
+  </ItemGroup>
   <ItemGroup>
     <!-- Core lives in the desktop app repo next to this one (Projects/ai-windows-helper).
          Somewhere else? Build with -p:RuxipCoreProject=path\to\AiWindowsHelper.Core.csproj -->

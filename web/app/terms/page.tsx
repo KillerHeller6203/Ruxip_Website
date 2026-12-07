@@ -20,13 +20,14 @@ export default function TermsPage() {
             <p>Ruxip uses AI to understand requests. It can misunderstand, so read plans before approving them. Don't rely on Ruxip for medical, legal or financial decisions.</p>
 
             <h2>Fair use</h2>
-            <p>Don't use Ruxip to break the law, to access computers you don't have permission to use, or to get round the daily allowance (for example with many accounts). We may suspend accounts that do.</p>
+            <p>Don't use Ruxip to break the law, to access computers you don't have permission to use, or to get round the free daily credits or free tries (for example with many accounts). We may suspend accounts that do.</p>
 
             <h2>Plans and payment</h2>
             <ul>
               <li>Pro is paid for a month or a year at a time, in advance, in Indian rupees including GST. It does not renew automatically.</li>
               <li>When the time you paid for ends, your account goes back to Free. Nothing is deleted.</li>
-              <li>If Pro isn't right for you, email us within 7 days of a payment for a full refund.</li>
+              <li>Credit packs are paid once. Bought credits are used after the day's free (or Pro) credits and last a year from your latest purchase.</li>
+              <li>If Pro or a credit pack isn't right for you, email us within 7 days of a payment for a full refund.</li>
               <li>We'll tell you at least 30 days before a price change for your plan.</li>
             </ul>
 

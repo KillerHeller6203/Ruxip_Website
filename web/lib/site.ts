@@ -5,7 +5,7 @@ export const site = {
   name: "Ruxip",
   tagline: "Your Windows, handled.",
   description:
-    "Ruxip is an AI helper that lives on your PC. Ask in plain words and it changes settings, sorts files and fixes small problems. You see every step first, and you can undo it after.",
+    "Ruxip is a helper for your PC that understands plain words, in your own language. Ask it to fix the Wi-Fi, free up space or find a lost photo. You see every step first, and you can undo it after.",
   // Your own address. On Vercel, falls back to the project's production address, so link
   // previews work even before this is set.
   url: process.env.NEXT_PUBLIC_SITE_URL
@@ -43,6 +43,21 @@ export type Plan = {
   highlight?: boolean;
 };
 
+// Credits: what requests cost. One credit is a fixed slice of real AI cost on the server, and a
+// simple request is about 1–2 credits. Keep these the same as the server's Server:DailyCredits and
+// Server:ProDailyCredits (appsettings.json); the server's numbers are the ones that count.
+export const credits = { free: 5, pro: 20, perSimpleRequest: "1–2" };
+
+export type Pack = { id: "small" | "medium" | "large"; credits: number; price: number; note?: string };
+
+// Credit packs: bought once, used after the day's free (or Pro) credits, valid for a year. Same as
+// the server's Billing:Packs (the server's price is the one charged).
+export const packs: Pack[] = [
+  { id: "small", credits: 70, price: 99 },
+  { id: "medium", credits: 200, price: 249 },
+  { id: "large", credits: 450, price: 499, note: "Best value" },
+];
+
 // Prices in rupees. Change them here; the pricing page, the account page and the
 // checkout all read from this list (the server checks the amount again before charging).
 export const plans: Plan[] = [
@@ -51,13 +66,13 @@ export const plans: Plan[] = [
     name: "Free",
     monthly: 0,
     yearly: 0,
-    blurb: "Everything Ruxip can do, with a daily allowance.",
+    blurb: "Everything Ruxip can do, with free credits every day.",
     features: [
       "Change settings, files and apps from chat",
       "Approval before every change, undo after",
       "Schedules, voice and memory",
       "35 languages",
-      "A daily allowance of AI replies",
+      `${credits.free} free credits every day`,
     ],
     cta: "Download free",
   },
@@ -69,8 +84,7 @@ export const plans: Plan[] = [
     blurb: "For people who use Ruxip every day.",
     features: [
       "Everything in Free",
-      "10× the daily allowance",
-      "Faster replies at busy times",
+      `${credits.pro} credits every day (${credits.pro / credits.free}× Free)`,
       "Early access to new features",
       "Priority help by email",
     ],

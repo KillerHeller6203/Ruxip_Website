@@ -301,7 +301,7 @@ public class UserStoreTests : IDisposable
         store.TryConsumeQuota(id, 1000, 1000, out _);
         store.TryConsumeQuota(id, 50, 1000, out _);           // refused
 
-        Assert.Equal(1000, store.FindById(id)!.TokensUsedToday);
+        Assert.Equal(1000, store.FindById(id)!.UsedToday);
     }
 
     [Fact]

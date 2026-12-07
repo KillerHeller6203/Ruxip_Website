@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Download", description: "Download Ru
 const steps = [
   ["Run the installer", "Open RuxipSetup.exe. It installs for your account only, with no admin prompt."],
   ["Choose your folders", "Pick which folders Ruxip may work in. You can change this any time in Settings."],
-  ["Sign in or bring a key", "Sign in with your email for the free daily allowance, or use your own AI key."],
+  ["Try it, then sign in", "Make a few requests without an account. Then sign in with your email (free) for free credits every day."],
   ["Ask for something", "Try “turn on dark mode” or “what's using my battery?”. You'll see the plan before anything runs."],
 ] as const;
 

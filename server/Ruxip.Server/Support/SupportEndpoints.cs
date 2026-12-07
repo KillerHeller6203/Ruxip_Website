@@ -69,6 +69,7 @@ public static partial class SupportEndpoints
             var body = await ReadJson(req);
             var userId = tokens.Validate(Bearer(req));
             var account = userId is null ? null : users.FindById(userId);
+            if (account is { IsTrial: true }) account = null;   // a trial has no email to answer
             var replyTo = account?.Email ?? Http.NormalizeEmail(Str(body, "email"));
             if (replyTo is null) return Error(400, "Add your email address so we can reply.");
 
@@ -118,6 +119,7 @@ public static partial class SupportEndpoints
         });
 
         MapCrashes(app, options);
+        MapStats(app, options);
 
         // ----- the admin page (you) -----
 
@@ -167,11 +169,21 @@ public static partial class SupportEndpoints
     // ----- admin access -----
 
     /// <summary>Null when the request may see the admin page; otherwise the refusal to send.</summary>
+    /// <summary>Wrong admin keys allowed per address per 15 minutes.</summary>
+    public const int MaxAdminFailures = 10;
+
     private static IResult? AdminGate(HttpRequest req, WebApplication app, SupportOptions options)
     {
         if (string.IsNullOrWhiteSpace(options.AdminKey)) return Results.NotFound();
         if (!req.IsHttps && !app.Environment.IsDevelopment() && !options.AllowAdminOverHttp)
             return Html(Page("HTTPS needed", "<p>Open this page over https.</p>"), 403);
+
+        // Wrong keys are counted per address, and after a few that address waits, right key or
+        // not, so the key can't be guessed however long it runs.
+        var limiter = req.HttpContext.RequestServices.GetRequiredService<RateLimiter>();
+        var failKey = $"admin-fail:{Ip(req)}";
+        if (limiter.IsOver(failKey, MaxAdminFailures, TimeSpan.FromMinutes(15)))
+            return Results.Text("Too many wrong keys. Try again in 15 minutes.", statusCode: 429);
 
         var header = req.Headers.Authorization.ToString();
         if (header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
@@ -183,6 +195,7 @@ public static partial class SupportEndpoints
                 if (FixedEquals(password, options.AdminKey)) return null;
             }
             catch (FormatException) { }
+            limiter.Allow(failKey, MaxAdminFailures, TimeSpan.FromMinutes(15));   // count the miss
         }
 
         req.HttpContext.Response.Headers.WWWAuthenticate = "Basic realm=\"Ruxip support\", charset=\"UTF-8\"";

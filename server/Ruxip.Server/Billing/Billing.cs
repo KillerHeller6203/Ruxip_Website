@@ -20,7 +20,31 @@ public sealed class BillingOptions
     public int ProMonthlyPaise { get; set; } = 49_900;
     public int ProYearlyPaise { get; set; } = 499_000;
 
+    /// <summary>
+    /// Credit packs: bought once, used after the day's free (or Pro) credits, valid for a year.
+    /// Prices in paise, like Pro. The website shows them from GET /v1/billing/config.
+    /// </summary>
+    /// Empty means the defaults below (a list with defaults in it would be added to, not replaced,
+    /// by the settings file).
+    public List<CreditPack> Packs { get; set; } = [];
+
+    public IReadOnlyList<CreditPack> EffectivePacks => Packs.Count > 0 ? Packs : DefaultPacks;
+
+    public static readonly IReadOnlyList<CreditPack> DefaultPacks =
+    [
+        new() { Id = "small", Credits = 70, Paise = 9_900 },
+        new() { Id = "medium", Credits = 200, Paise = 24_900 },
+        new() { Id = "large", Credits = 450, Paise = 49_900 },
+    ];
+
     public bool IsConfigured => KeyId.Length > 0 && KeySecret.Length > 0;
+}
+
+public sealed class CreditPack
+{
+    public string Id { get; set; } = "";
+    public int Credits { get; set; }
+    public int Paise { get; set; }
 }
 
 /// <summary>One checkout: created before payment, marked paid exactly once.</summary>
@@ -28,7 +52,10 @@ public sealed class OrderRecord
 {
     public string OrderId { get; set; } = "";
     public string UserId { get; set; } = "";
+    /// <summary>"monthly" or "yearly" for Pro; "credits" for a credit pack.</summary>
     public string Period { get; set; } = "";
+    /// <summary>For a credit pack: the credits it adds.</summary>
+    public int Credits { get; set; }
     public int AmountPaise { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public string? PaymentId { get; set; }
@@ -84,6 +111,8 @@ public sealed class OrderStore(IDocStore<OrderRecord> docs)
 /// <summary>Talks to Razorpay: creates orders and checks the signatures it sends back.</summary>
 public sealed class Razorpay(BillingOptions options, HttpClient http)
 {
+    public const string CreditsKind = "credits";
+
     public static TimeSpan PeriodLength(string period) => period == "yearly" ? TimeSpan.FromDays(365) : TimeSpan.FromDays(30);
 
     public int PriceFor(string period) => period == "yearly" ? options.ProYearlyPaise : options.ProMonthlyPaise;

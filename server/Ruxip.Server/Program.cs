@@ -29,10 +29,17 @@ Directory.CreateDirectory(options.DataDirectory);
 
 var storage = new Storage(options);
 builder.Services.AddSingleton(storage);
-builder.Services.AddSingleton(new UserStore(storage.For<UserRecord>("users", u => u.Id)));
+var userStore = new UserStore(storage.For<UserRecord>("users", u => u.Id));
+builder.Services.AddSingleton(userStore);
 builder.Services.AddSingleton(new TokenService(
-    TokenService.LoadOrCreateKey(Path.Combine(options.DataDirectory, "signing.key")),
-    TimeSpan.FromDays(options.TokenLifetimeDays)));
+    options.SigningKey.Length > 0
+        ? TokenService.KeyFromSetting(options.SigningKey)
+        : TokenService.LoadOrCreateKey(Path.Combine(options.DataDirectory, "signing.key")),
+    TimeSpan.FromDays(options.TokenLifetimeDays))
+{
+    // "Sign out everywhere" (POST /v1/auth/signout-everywhere) is checked wherever a token is.
+    SignedOutAt = id => userStore.FindById(id)?.SignedOutAt,
+});
 builder.Services.AddSingleton(new OtpService(TimeSpan.FromMinutes(10)));
 builder.Services.AddSingleton(new BrowserFlow(TimeSpan.FromMinutes(5)));
 builder.Services.AddSingleton<RateLimiter>();
@@ -41,6 +48,7 @@ builder.Services.AddSingleton<RateLimiter>();
 var supportOptions = builder.Configuration.GetSection("Support").Get<SupportOptions>() ?? new SupportOptions();
 builder.Services.AddSingleton(supportOptions);
 builder.Services.AddSingleton(new SupportStore(storage.For<SupportTicket>("support", t => t.Id)));
+builder.Services.AddSingleton(new MetricsStore(storage.For<DailyMetrics>("metrics", d => d.Day)));
 builder.Services.AddSingleton(new CrashLog(Path.Combine(options.DataDirectory, "crashes.jsonl")));
 
 // Without SMTP configured, codes go to the log so the flow can be exercised locally.
@@ -115,7 +123,8 @@ app.MapVoice();
 if (TokenService.CreatedNewKey)
     app.Logger.LogWarning(
         "Created a new signing key in {Dir}. If this happens on every restart, the data folder is not on a " +
-        "persistent disk: users, orders and sign-ins are being lost. Mount a disk there.", options.DataDirectory);
+        "persistent disk: sign-ins (and, with json or sqlite, users and orders) are being lost. Mount a disk there, " +
+        "or set Server__SigningKey and use Server__Database=postgres.", options.DataDirectory);
 
 // Same rule as the relay itself (LlmChain), so this line always explains what /v1/plan will do.
 var chain = LlmChain.Order(options);
@@ -125,11 +134,11 @@ else
     app.Logger.LogInformation("AI providers in order: {Chain}.", string.Join(" → ", chain));
 
 app.Logger.LogInformation(
-    "{Service} ready. Password sign-in {Password}. Email {Email}. Daily limit {Limit:N0} tokens.",
+    "{Service} ready. Password sign-in {Password}. Email {Email}. Free credits a day: {Limit:N0}.",
     options.ServiceName,
     options.EnablePasswordLogin ? "enabled" : "disabled",
     emailOptions.IsConfigured ? (emailOptions.UsesResendApi ? "via Resend API" : "via SMTP") : "NOT configured (codes go to this log)",
-    options.DailyTokenLimit);
+    options.DailyCredits);
 
 app.Run();
 return 0;

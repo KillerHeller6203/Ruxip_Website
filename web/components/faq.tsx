@@ -12,9 +12,9 @@ export const faqs: QA[] = [
   { q: "Can it break my PC?", a: "Every change is shown first and risky steps wait for your approval. Most changes have an Undo, screen changes revert by themselves unless you keep them, and deleted files go to the Recycle Bin. Ruxip can only touch the folders you allow." },
   { q: "Which Windows versions work?", a: "Windows 10 (version 1809 or later) and Windows 11, on 64-bit PCs. Some features, like reading notifications, need Windows 11." },
   { q: "Does it work offline?", a: "Ruxip needs the internet to understand requests (the AI runs on our servers). Schedules you've already set up still run without a connection." },
-  { q: "What's in the free plan?", a: "Everything Ruxip can do, with a daily allowance of AI replies that's plenty for normal use. Pro raises the allowance tenfold and gets faster replies at busy times." },
+  { q: "What's in the free plan?", a: "Everything Ruxip can do, with free credits every day. A simple request uses about 1–2 credits, and many everyday ones are done on your PC and use none. Need more? Buy a credit pack once, or go Pro for four times the daily credits." },
   { q: "Does Pro renew by itself?", a: "No. You pay for a month or a year at a time, and nothing is charged again unless you choose to. When it runs out you're back on Free, and nothing is deleted." },
-  { q: "Can I use my own AI key?", a: "Yes. In Settings you can point Ruxip at your own AI provider key instead of Ruxip's service; then there's no daily allowance from us." },
+  { q: "Can I try it before signing up?", a: "Yes. Ruxip gives you a few free tries on your PC without an account. After that, signing in only takes your email, is free, and gives you free credits every day." },
 ];
 
 export function Faq({ items = faqs }: { items?: QA[] }) {

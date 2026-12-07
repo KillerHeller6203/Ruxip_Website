@@ -6,16 +6,65 @@ namespace Ruxip.Server;
 /// <summary>Sign-in in all its forms, and today's allowance.</summary>
 public static class AuthEndpoints
 {
+    /// <summary>The trial account's identity for a device: a hash, never the key itself, on a domain no mail reaches.</summary>
+    public static string TrialEmail(string device) =>
+        "trial-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(device)))[..32].ToLowerInvariant() + "@trial.invalid";
+
+    /// <summary>Code checks per email address per hour, right or wrong, from anywhere.</summary>
+    public const int MaxCodeTriesPerHour = 10;
+
     public static void MapAuth(this WebApplication app)
     {
     // Today's allowance, for the app's Usage page.
     app.MapGet("/v1/usage", (HttpRequest req, TokenService tokens, UserStore users, ServerOptions o) =>
     {
         var userId = tokens.Validate(BearerToken(req));
+        if (userId is null || users.FindById(userId) is null) return Error(401, "Sign in again.");
+        var v = AccountEndpoints.CreditsView(users, userId, o, DateTimeOffset.UtcNow);
+        return Results.Ok(new
+        {
+            v.dailyCredits,
+            v.dailyCreditsUsed,
+            v.credits,
+            v.creditsExpireAt,
+            resetsAtUtc = DateTime.UtcNow.Date.AddDays(1),
+        });
+    });
+
+    // Try before signing up: a trial account for this PC (the app's random support key), with
+    // Server:TrialRequests requests. New trials are limited per address and per day, so they
+    // can't be farmed for free AI; the same PC always gets its same trial back.
+    app.MapPost("/v1/auth/trial", async (HttpRequest req, ServerOptions o, UserStore users, TokenService tokens, RateLimiter limiter, Support.MetricsStore metrics) =>
+    {
+        if (o.TrialRequests <= 0) return Error(404, "Trying Ruxip without an account is switched off. Sign in to start.");
+        var device = Str(await ReadJsonAsync(req), "device") ?? "";
+        if (device.Length is < 16 or > 200) return Error(400, "This copy of Ruxip has no device key.");
+
+        var email = TrialEmail(device);
+        var user = users.FindByEmail(email);
+        if (user is null)
+        {
+            if (!limiter.Allow($"trial-ip:{ClientIp(req)}", o.TrialsPerIpPerDay, TimeSpan.FromDays(1)) ||
+                !limiter.Allow("trial-all", o.TrialsPerDay, TimeSpan.FromDays(1)))
+                return Error(429, "Too many new tries from here today. Sign in instead: it's free.");
+            user = users.GetOrCreate(email);
+            users.Update(user.Id, u => u.IsTrial = true);
+            metrics.Change(m => m.TrialsStarted++);
+        }
+        if (user.Blocked) return Error(403, "This account is not active.");
+
+        var left = Math.Max(0, o.TrialRequests - user.TrialRequests);
+        if (left == 0) return Error(402, TrialOverMessage, TrialOverCode);
+        return Results.Ok(new { token = tokens.Issue(user.Id), left, total = o.TrialRequests });
+    });
+
+    // Every PC and the website have to sign in again (a lost laptop, a shared password).
+    app.MapPost("/v1/auth/signout-everywhere", (HttpRequest req, TokenService tokens, UserStore users) =>
+    {
+        var userId = tokens.Validate(BearerToken(req));
         if (userId is null) return Error(401, "Sign in again.");
-        users.TryConsumeQuota(userId, 0, 0, out var usedToday);   // 0 tokens: only reads (and rolls the day over)
-        var me = users.FindById(userId);
-        return Results.Ok(new { usedToday, dailyLimit = me is null ? o.DailyTokenLimit : DailyLimitFor(me, o), resetsAtUtc = DateTime.UtcNow.Date.AddDays(1) });
+        users.SignOutEverywhere(userId, DateTimeOffset.UtcNow);
+        return Results.Ok(new { signedOut = true });
     });
 
     app.MapGet("/v1/auth/capabilities", (ServerOptions o) => Results.Ok(new
@@ -84,7 +133,7 @@ public static class AuthEndpoints
     });
 
     app.MapPost("/v1/auth/browser/verify", async (
-        HttpRequest req, ServerOptions o, OtpService otp, UserStore users, BrowserFlow flow, RateLimiter limiter) =>
+        HttpRequest req, ServerOptions o, OtpService otp, UserStore users, BrowserFlow flow, RateLimiter limiter, Support.MetricsStore metrics) =>
     {
         var form = await req.ReadFormAsync();
         string? redirectUri = form["redirect_uri"];
@@ -95,13 +144,17 @@ public static class AuthEndpoints
         if (!BrowserFlow.IsLoopbackRedirect(redirectUri) || string.IsNullOrWhiteSpace(state))
             return Html(BrowserFlow.ErrorPage(o.ServiceName, "That sign-in link is not valid."), 400);
 
-        if (!limiter.Allow($"verify-ip:{ClientIp(req)}", 30, TimeSpan.FromMinutes(15)))
+        // Per address too: a new IP per guess must not get round the cap. Five codes an hour with
+        // five tries each would otherwise allow hundreds of guesses a day at one account.
+        if (!limiter.Allow($"verify-ip:{ClientIp(req)}", 30, TimeSpan.FromMinutes(15)) ||
+            !limiter.Allow($"verify:{address}", MaxCodeTriesPerHour, TimeSpan.FromHours(1)))
             return Html(BrowserFlow.ErrorPage(o.ServiceName, "Too many attempts. Try again shortly."), 429);
 
         var result = otp.Verify(address, code);
         if (result != OtpService.VerifyResult.Ok)
             return Html(BrowserFlow.CodePage(o.ServiceName, address, redirectUri!, state!, Describe(result)), 400);
 
+        if (users.FindByEmail(address) is null) metrics.Change(m => m.SignUps++);
         var user = users.GetOrCreate(address);
         if (user.Blocked)
             return Html(BrowserFlow.ErrorPage(o.ServiceName, "This account is not active."), 403);
@@ -160,18 +213,20 @@ public static class AuthEndpoints
     });
 
     app.MapPost("/v1/auth/email/verify", async (
-        HttpRequest req, OtpService otp, UserStore users, TokenService tokens, RateLimiter limiter) =>
+        HttpRequest req, OtpService otp, UserStore users, TokenService tokens, RateLimiter limiter, Support.MetricsStore metrics) =>
     {
         var body = await ReadJsonAsync(req);
         var address = NormalizeEmail(Str(body, "email")) ?? "";
         var code = (Str(body, "code") ?? "").Trim();
 
-        if (!limiter.Allow($"verify-ip:{ClientIp(req)}", 30, TimeSpan.FromMinutes(15)))
+        if (!limiter.Allow($"verify-ip:{ClientIp(req)}", 30, TimeSpan.FromMinutes(15)) ||
+            !limiter.Allow($"verify:{address}", MaxCodeTriesPerHour, TimeSpan.FromHours(1)))
             return Error(429, "Too many attempts. Try again shortly.");
 
         var result = otp.Verify(address, code);
         if (result != OtpService.VerifyResult.Ok) return Error(401, Describe(result));
 
+        if (users.FindByEmail(address) is null) metrics.Change(m => m.SignUps++);
         var user = users.GetOrCreate(address);
         if (user.Blocked) return Error(403, "This account is not active.");
 

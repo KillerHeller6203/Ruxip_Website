@@ -14,11 +14,34 @@ public sealed class UserRecord
     /// <summary>PBKDF2, "iterations.salt.hash" in base64. Null when the user has no password.</summary>
     public string? PasswordHash { get; set; }
 
-    /// <summary>Day the quota counter refers to, as yyyy-MM-dd UTC.</summary>
+    /// <summary>Day the daily counter refers to, as yyyy-MM-dd UTC.</summary>
     public string QuotaDay { get; set; } = "";
-    public int TokensUsedToday { get; set; }
+
+    /// <summary>Daily credits used on <see cref="QuotaDay"/>, in milli-credits (Billing/Credits.cs).</summary>
+    public int UsedToday { get; set; }
+
+    /// <summary>Bought credits left, in milli-credits. Used once the day's free (or Pro) credits run out.</summary>
+    public long CreditBalance { get; set; }
+
+    /// <summary>When bought credits run out unused: a year after the latest purchase.</summary>
+    public DateTimeOffset? CreditsExpireAt { get; set; }
+
+    /// <summary>Bought credits still usable now (0 once they've expired).</summary>
+    public long CreditsLeft(DateTimeOffset now) => CreditsExpireAt is { } until && until <= now ? 0 : Math.Max(0, CreditBalance);
 
     public bool Blocked { get; set; }
+
+    /// <summary>
+    /// A try-before-sign-up account for one PC (POST /v1/auth/trial): no email, a few requests
+    /// (Server:TrialRequests), no payments. Signing in uses a separate, real account.
+    /// </summary>
+    public bool IsTrial { get; set; }
+
+    /// <summary>New requests a trial account has made.</summary>
+    public int TrialRequests { get; set; }
+
+    /// <summary>"Sign out everywhere": tokens issued at or before this time no longer work.</summary>
+    public DateTimeOffset? SignedOutAt { get; set; }
 
     /// <summary>"pro" while <see cref="PlanUntil"/> is in the future; anything else is Free.</summary>
     public string Plan { get; set; } = "free";
@@ -160,12 +183,124 @@ public sealed class UserStore(IDocStore<UserRecord> docs)
             if (user.QuotaDay != today)
             {
                 user.QuotaDay = today;
-                user.TokensUsedToday = 0;
+                user.UsedToday = 0;
             }
-            user.TokensUsedToday += Math.Max(0, tokens);
+            user.UsedToday += Math.Max(0, tokens);
             Save();
-            return user.TokensUsedToday;
+            return user.UsedToday;
         }
+    }
+
+    /// <summary>Changes a user under the store's lock and saves. Returns the user, or null when there is none.</summary>
+    public UserRecord? Update(string userId, Action<UserRecord> change)
+    {
+        lock (_lock)
+        {
+            var user = Load().Values.FirstOrDefault(u => u.Id == userId);
+            if (user is null) return null;
+            change(user);
+            Save();
+            return user;
+        }
+    }
+
+    /// <summary>Makes every token issued until now stop working (all PCs and the website sign in again).</summary>
+    public bool SignOutEverywhere(string userId, DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            var user = Load().Values.FirstOrDefault(u => u.Id == userId);
+            if (user is null) return false;
+            user.SignedOutAt = now;
+            Save();
+            return true;
+        }
+    }
+
+    /// <summary>What a request has set aside before it runs: from today's daily credits and from bought ones.</summary>
+    public sealed record Hold(string Day, int FromDaily, long FromCredits)
+    {
+        public long Total => FromDaily + FromCredits;
+    }
+
+    /// <summary>
+    /// Sets <paramref name="amount"/> aside before the AI is called, in one step with the check:
+    /// checking first and counting afterwards let many parallel requests all pass while the count
+    /// still looked low. Today's daily credits go first, then bought ones. Null (nothing set aside)
+    /// when both together aren't enough. Every hold must be followed by <see cref="Settle"/>.
+    /// </summary>
+    public Hold? TryHold(string userId, int amount, int dailyLimit, DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            var user = Load().Values.FirstOrDefault(u => u.Id == userId);
+            if (user is null) return null;
+            var day = RollDay(user, now);
+            amount = Math.Max(0, amount);
+
+            var dailyLeft = dailyLimit > 0 ? Math.Max(0, dailyLimit - user.UsedToday) : int.MaxValue;
+            var creditsLeft = user.CreditsLeft(now);
+            if (amount > dailyLeft + creditsLeft) return null;
+
+            var fromDaily = (int)Math.Min(amount, dailyLeft);
+            var fromCredits = amount - fromDaily;
+            user.UsedToday += fromDaily;
+            user.CreditBalance = creditsLeft - fromCredits;
+            Save();
+            return new Hold(day, fromDaily, fromCredits);
+        }
+    }
+
+    /// <summary>
+    /// Gives a hold back and charges what the request really cost, the same way round: daily credits
+    /// first, then bought ones. What's left beyond both is still counted on the day (the provider has
+    /// already billed it), so the next request is refused. Returns the user afterwards.
+    /// </summary>
+    public UserRecord? Settle(string userId, Hold hold, int actual, int dailyLimit, DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            var user = Load().Values.FirstOrDefault(u => u.Id == userId);
+            if (user is null) return null;
+            var today = RollDay(user, now);
+            if (hold.Day == today) user.UsedToday = Math.Max(0, user.UsedToday - hold.FromDaily);
+            var creditsLeft = user.CreditsLeft(now) + hold.FromCredits;
+
+            actual = Math.Max(0, actual);
+            var dailyLeft = dailyLimit > 0 ? Math.Max(0, dailyLimit - user.UsedToday) : int.MaxValue;
+            var fromDaily = (int)Math.Min(actual, dailyLeft);
+            var fromCredits = Math.Min(actual - fromDaily, creditsLeft);
+            user.UsedToday += fromDaily + (int)(actual - fromDaily - fromCredits);   // any overrun stays on the day
+            user.CreditBalance = creditsLeft - fromCredits;
+            Save();
+            return user;
+        }
+    }
+
+    /// <summary>Adds bought credits; they last a year from this purchase (earlier ones are carried along).</summary>
+    public UserRecord? AddCredits(string userId, long milli, DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            var user = Load().Values.FirstOrDefault(u => u.Id == userId);
+            if (user is null) return null;
+            user.CreditBalance = user.CreditsLeft(now) + Math.Max(0, milli);
+            user.CreditsExpireAt = now.AddDays(365);
+            Save();
+            return user;
+        }
+    }
+
+    /// <summary>Starts a new day's count at UTC midnight. Returns today's key.</summary>
+    private static string RollDay(UserRecord user, DateTimeOffset now)
+    {
+        var today = now.UtcDateTime.ToString("yyyy-MM-dd");
+        if (user.QuotaDay != today)
+        {
+            user.QuotaDay = today;
+            user.UsedToday = 0;
+        }
+        return today;
     }
 
     public bool TryConsumeQuota(string userId, int tokens, int dailyLimit, out int usedToday)
@@ -179,14 +314,14 @@ public sealed class UserStore(IDocStore<UserRecord> docs)
             if (user.QuotaDay != today)
             {
                 user.QuotaDay = today;
-                user.TokensUsedToday = 0;
+                user.UsedToday = 0;
             }
 
-            usedToday = user.TokensUsedToday;
+            usedToday = user.UsedToday;
             if (dailyLimit > 0 && usedToday >= dailyLimit) return false;
 
-            user.TokensUsedToday += Math.Max(0, tokens);
-            usedToday = user.TokensUsedToday;
+            user.UsedToday += Math.Max(0, tokens);
+            usedToday = user.UsedToday;
             Save();
             return true;
         }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { useState } from "react";
-import { inr, plans } from "@/lib/site";
+import { credits, inr, packs, plans } from "@/lib/site";
 import { Check } from "./icons";
 
 export function PricingCards() {
@@ -48,6 +48,32 @@ export function PricingCards() {
         })}
       </div>
       <p className="mt-8 text-center text-[13px] text-fg-3">Prices in Indian rupees, including GST. Pay with UPI, cards or net banking.</p>
+    </div>
+  );
+}
+
+/** Credit packs: pay once, used after the day's free credits, valid for a year. */
+export function PackCards() {
+  const cheapest = Math.min(...packs.map((p) => p.price / p.credits));
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="grid gap-5 md:grid-cols-3">
+        {packs.map((p) => (
+          <div key={p.id} className="card flex flex-col p-7">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[19px] font-semibold tracking-[-0.02em]">{p.credits.toLocaleString("en-IN")} credits</h3>
+              {(p.note || p.price / p.credits === cheapest) && <span className="chip h-7 border-leaf/30 text-[12px] text-leaf">{p.note ?? "Best value"}</span>}
+            </div>
+            <p className="mt-6 text-[40px] font-semibold leading-none tracking-[-0.04em]">{inr(p.price)}</p>
+            <p className="mt-2 text-[13px] text-fg-3">Pay once · about {Math.round(p.credits / 1.5).toLocaleString("en-IN")} simple requests · valid a year</p>
+            <Link href={`/account?pack=${p.id}`} className="btn btn-ghost mt-7">Buy {p.credits} credits</Link>
+          </div>
+        ))}
+      </div>
+      <p className="mt-6 text-center text-[13px] text-fg-3">
+        A simple request uses about {credits.perSimpleRequest} credits; bigger jobs, like reading a screenshot, use a few more.
+        Bought credits are only used once the day&apos;s free credits run out.
+      </p>
     </div>
   );
 }

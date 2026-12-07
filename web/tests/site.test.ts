@@ -42,3 +42,27 @@ describe("nav", () => {
     for (const n of nav) expect(n.href.startsWith("/")).toBe(true);
   });
 });
+
+import { credits, packs } from "@/lib/site";
+
+describe("credit packs", () => {
+  it("cost something and add credits", () => {
+    for (const p of packs) {
+      expect(p.price).toBeGreaterThan(0);
+      expect(p.credits).toBeGreaterThan(0);
+    }
+  });
+
+  it("bigger packs never cost more per credit", () => {
+    const sorted = [...packs].sort((a, b) => a.credits - b.credits);
+    for (let i = 1; i < sorted.length; i++)
+      expect(sorted[i].price / sorted[i].credits).toBeLessThanOrEqual(sorted[i - 1].price / sorted[i - 1].credits);
+  });
+
+  it("have unique ids the server knows", () => {
+    expect(new Set(packs.map((p) => p.id)).size).toBe(packs.length);
+    for (const p of packs) expect(["small", "medium", "large"]).toContain(p.id);
+  });
+
+  it("Pro gives more daily credits than Free", () => expect(credits.pro).toBeGreaterThan(credits.free));
+});

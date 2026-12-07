@@ -12,10 +12,28 @@ public static class Http
     public static IResult Error(int status, string message) =>
         Results.Json(new { error = new { message } }, statusCode: status);
 
+    /// <summary>An error the app reacts to by its code, not its words (which may be translated later).</summary>
+    public static IResult Error(int status, string message, string code) =>
+        Results.Json(new { error = new { message, code } }, statusCode: status);
+
+    public const string TrialOverCode = "trial_over";
+    public const string TrialOverMessage = "That was your last free try. Sign in to keep using Ruxip: it's free, and you get free credits every day.";
+
     public static async Task<JsonElement> ReadJsonAsync(HttpRequest req)
     {
         try { return await JsonSerializer.DeserializeAsync<JsonElement>(req.Body); }
         catch (JsonException) { return default; }
+    }
+
+    /// <summary>
+    /// Caps how much of the body may be read. Checking Content-Length alone let a chunked upload
+    /// (which has none) through, up to Kestrel's own 30 MB; with this, reading past the cap fails
+    /// and Kestrel answers 413.
+    /// </summary>
+    public static void LimitBody(HttpRequest req, long maxBytes)
+    {
+        var feature = req.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+        if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = maxBytes;
     }
 
     public static string? Str(JsonElement el, string name) =>
@@ -89,9 +107,6 @@ public static class Http
         OtpService.VerifyResult.NotFound => "Ask for a code first.",
         _ => "That code is not right.",
     };
-
-    public static int DailyLimitFor(UserRecord user, ServerOptions o) =>
-        user.IsPro(DateTimeOffset.UtcNow) ? o.ProDailyTokenLimit : o.DailyTokenLimit;
 
     public static string PlanName(UserRecord user) => user.IsPro(DateTimeOffset.UtcNow) ? "pro" : "free";
 }

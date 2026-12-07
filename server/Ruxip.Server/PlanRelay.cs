@@ -100,7 +100,7 @@ public sealed class PlanRelay(Lazy<ILlmProvider> provider)
             response.Usage);
     }
 
-    internal static List<ChatMessage> ParseMessages(JsonElement request)
+    public static List<ChatMessage> ParseMessages(JsonElement request)
     {
         var messages = new List<ChatMessage>();
 
@@ -115,7 +115,9 @@ public sealed class PlanRelay(Lazy<ILlmProvider> provider)
             switch (role.ToLowerInvariant())
             {
                 case "system":
-                    messages.Add(ChatMessage.System(text ?? ""));
+                    // Never the client's own instructions: see SafeSystem.
+                    messages.Add(ChatMessage.System(SafeSystem(text)
+                        ?? throw new ArgumentException("Ruxip's service only answers Ruxip's own requests.")));
                     break;
 
                 case "assistant":
@@ -163,6 +165,54 @@ public sealed class PlanRelay(Lazy<ILlmProvider> provider)
         return images.Count > 0 ? images : null;
     }
 
+    /// <summary>Where the app's own per-PC part of the instructions starts (Agent.cs adds it after the prompt).</summary>
+    public const string PcContextMarker = "\n\nUser's home folder: ";
+
+    /// <summary>Most characters of per-PC context (folders, the user's memory notes) taken from the app.</summary>
+    public const int MaxPcContextChars = 12_000;
+
+    private const string TranslatorHead = "You translate the user-interface text of Ruxip, a Windows assistant app, into ";
+
+    /// <summary>
+    /// The system message that is actually sent, built from this server's own copy of Ruxip's
+    /// instructions. The app's system message is only used for what can't live here: the per-PC
+    /// context after <see cref="PcContextMarker"/>, or the language name for the translator.
+    /// Anything else gets null and the request is refused.
+    ///
+    /// Without this, anyone with a free account could send their own system prompt and use the
+    /// service as a general-purpose AI on our key. Taking the instructions from this side also
+    /// means an older app keeps working after SystemPrompt.md changes, and gets the new wording.
+    /// </summary>
+    public static string? SafeSystem(string? clientText)
+    {
+        var text = clientText ?? "";
+
+        var at = text.IndexOf(PcContextMarker, StringComparison.Ordinal);
+        if (at >= 0)
+        {
+            var context = text[at..];
+            if (context.Length > MaxPcContextChars) context = context[..MaxPcContextChars];
+            return ToolDefinitions.SystemPrompt + context;
+        }
+
+        if (text.StartsWith(TranslatorHead, StringComparison.Ordinal))
+        {
+            var end = text.IndexOf(". ", TranslatorHead.Length, StringComparison.Ordinal);
+            var language = end < 0 ? "" : text[TranslatorHead.Length..end];
+            if (language.Length is > 0 and <= 40 && !language.Contains('\n'))
+                return Translator.Instructions(language);
+        }
+
+        return null;
+    }
+
+    /// <summary>True when the last message is something the person typed, not a step's result coming back.</summary>
+    public static bool IsNewRequest(JsonElement request) =>
+        request.ValueKind == JsonValueKind.Object &&
+        request.TryGetProperty("messages", out var messages) && messages.ValueKind == JsonValueKind.Array &&
+        messages.GetArrayLength() > 0 && messages[messages.GetArrayLength() - 1] is { ValueKind: JsonValueKind.Object } last &&
+        Str(last, "role") is null or "user";
+
     public static JsonObject ToJson(Result result, string? quotaMessage)
     {
         var node = new JsonObject
@@ -181,7 +231,11 @@ public sealed class PlanRelay(Lazy<ILlmProvider> provider)
 
         // So the app's Usage page shows real numbers for the hosted service too.
         if (result.Usage is { } usage)
-            node["usage"] = new JsonObject { ["input"] = usage.InputTokens, ["output"] = usage.OutputTokens, ["model"] = usage.Model };
+            node["usage"] = new JsonObject
+            {
+                ["input"] = usage.InputTokens, ["output"] = usage.OutputTokens, ["model"] = usage.Model,
+                ["cache_read"] = usage.CacheReadTokens, ["cache_write"] = usage.CacheWriteTokens,
+            };
 
         return node;
     }

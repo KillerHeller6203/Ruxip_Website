@@ -29,8 +29,8 @@ export function Hero() {
 
         <Reveal delay={0.35} className="mt-6 max-w-[620px]">
           <p className="t-lead">
-            Ruxip is an AI helper that lives on your PC. Ask in plain words and it changes settings, sorts files and fixes small
-            problems. You see every step first, and you can undo it after.
+            Ruxip is a helper for your PC that understands plain words, in your own language. Ask it to fix the Wi-Fi, free up
+            space or find last month&apos;s photos. It shows you every step first, and you can undo it after.
           </p>
         </Reveal>
 
@@ -41,7 +41,7 @@ export function Hero() {
           <Link href="/#how" className="btn btn-ghost h-12 px-6 text-[15px]">See how it works</Link>
         </Reveal>
         <Reveal delay={0.55}>
-          <p className="mt-5 font-mono text-[12px] text-fg-3">Free · Windows 10 & 11 · No admin needed to install</p>
+          <p className="mt-5 font-mono text-[12px] text-fg-3">Free to start · Try it without an account · Windows 10 & 11, older PCs too</p>
         </Reveal>
 
         <Reveal delay={0.65} y={40} className="mt-16 w-full max-w-[760px]">

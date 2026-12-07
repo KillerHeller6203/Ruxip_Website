@@ -18,14 +18,13 @@ public static class VoiceEndpoints
     public const int WavBytesPerSecond = 32_000;
 
     /// <summary>
-    /// What a clip costs from the daily allowance: Server:VoiceTokensPerMinute for each minute of
-    /// audio (rounded up to the second), at least 100. With the defaults (2,000 a minute, 60,000 a
-    /// day on Free) a free account gets about 30 minutes of speech a day at most.
+    /// What a clip costs, in the same units as <paramref name="perMinute"/>: that much for each minute
+    /// of audio (rounded up to the second), at least 1/20 of a minute's worth.
     /// </summary>
-    public static int CostOf(long wavBytes, int tokensPerMinute)
+    public static int CostOf(long wavBytes, int perMinute)
     {
         var seconds = Math.Ceiling(Math.Max(0, wavBytes - 44) / (double)WavBytesPerSecond);
-        return (int)Math.Max(100, Math.Ceiling(seconds / 60.0 * tokensPerMinute));
+        return (int)Math.Max(perMinute / 20, Math.Ceiling(seconds / 60.0 * perMinute));
     }
 
     public static void MapVoice(this WebApplication app)
@@ -42,6 +41,7 @@ public static class VoiceEndpoints
             if (string.IsNullOrWhiteSpace(o.OpenAiApiKey)) return Error(503, "Voice isn't switched on yet.");
             if (!limiter.Allow($"voice:{userId}", 30, TimeSpan.FromMinutes(1))) return Error(429, "You're going too fast. Wait a moment.");
             if (req.ContentLength is > MaxAudioBytes) return Error(413, "That recording is too long.");
+            LimitBody(req, MaxAudioBytes + 64 * 1024);   // the form's own fields on top of the audio
             if (!req.HasFormContentType) return Error(400, "Send the audio as a form.");
 
             var form = await req.ReadFormAsync(ct);
@@ -50,10 +50,11 @@ public static class VoiceEndpoints
             if (file.Length > MaxAudioBytes) return Error(413, "That recording is too long.");
 
             // Charged by length, checked before paying the speech service.
-            var cost = CostOf(file.Length, o.VoiceTokensPerMinute);
-            var limit = DailyLimitFor(user, o);
-            if (!users.TryConsumeQuota(userId, 0, limit, out var usedToday) || (limit > 0 && usedToday + cost > limit))
-                return Error(402, "You've used today's allowance. It resets at midnight UTC.");
+            var cost = CostOf(file.Length, Billing.Credits.ToMilli(o.VoiceMicroUsdPerMinute, o));
+            var limit = Billing.Credits.DailyMilli(user, o);
+            if (users.TryHold(userId, cost, limit, DateTimeOffset.UtcNow) is not { } hold)
+                return Error(402, PlanEndpoints.OutOfCredits(user, o, DateTimeOffset.UtcNow));
+            var charged = false;
 
             using var upstream = new MultipartFormDataContent();
             var audio = new StreamContent(file.OpenReadStream());
@@ -77,7 +78,7 @@ public static class VoiceEndpoints
                     log.LogWarning("Transcription failed: {Status}", (int)response.StatusCode);
                     return Error(502, "The speech service didn't answer. Try again.");
                 }
-                users.RecordUsage(userId, cost);
+                charged = true;   // the hold becomes the charge
                 return Results.Content(body, "application/json");
             }
             catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
@@ -85,6 +86,10 @@ public static class VoiceEndpoints
                 // Unreachable, or our 60-second timeout: busy, not broken.
                 log.LogWarning(ex, "Transcription unreachable or timed out");
                 return Error(503, "The speech service is busy. Try again in a moment.");
+            }
+            finally
+            {
+                if (!charged) users.Settle(userId, hold, 0, limit, DateTimeOffset.UtcNow);   // failed: give the hold back
             }
         }).DisableAntiforgery();
     }

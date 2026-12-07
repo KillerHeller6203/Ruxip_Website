@@ -1,10 +1,11 @@
 namespace Ruxip.Server.Persistence;
 
-/// <summary>Picks where records live: JSON files (default) or one SQLite database.</summary>
+/// <summary>Picks where records live: JSON files (default), one SQLite database, or Postgres.</summary>
 public sealed class Storage
 {
     private readonly string _dir;
     private readonly bool _sqlite;
+    private readonly PostgresDb? _postgres;
 #if SQLITE
     private readonly SqliteDb? _db;
 #endif
@@ -13,8 +14,15 @@ public sealed class Storage
     {
         _dir = options.DataDirectory;
         _sqlite = options.Database.Equals("sqlite", StringComparison.OrdinalIgnoreCase);
-        if (!_sqlite && !options.Database.Equals("json", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"Server:Database must be \"json\" or \"sqlite\", not \"{options.Database}\".");
+        var postgres = options.Database.Equals("postgres", StringComparison.OrdinalIgnoreCase);
+        if (!_sqlite && !postgres && !options.Database.Equals("json", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Server:Database must be \"json\", \"sqlite\" or \"postgres\", not \"{options.Database}\".");
+        if (postgres)
+        {
+            if (string.IsNullOrWhiteSpace(options.PostgresUrl))
+                throw new InvalidOperationException("Server:Database is \"postgres\": set Server:PostgresUrl (Server__PostgresUrl) to the database's URL.");
+            _postgres = new PostgresDb(options.PostgresUrl);
+        }
 
 #if SQLITE
         if (_sqlite) _db = new SqliteDb(Path.Combine(_dir, "ruxip.db"));
@@ -24,6 +32,10 @@ public sealed class Storage
     }
 
     public bool UsesSqlite => _sqlite;
+    public bool UsesPostgres => _postgres is not null;
+
+    /// <summary>For tests: Postgres (or any SQL database the docs speak) through the given connection.</summary>
+    public Storage(string dataDirectory, PostgresDb postgres) => (_dir, _postgres) = (dataDirectory, postgres);
 
     /// <summary>
     /// The records for one store. With SQLite, the old JSON file of the same name is copied in on
@@ -34,6 +46,17 @@ public sealed class Storage
     {
         var legacyPath = Path.Combine(_dir, name + ".json");
         var legacy = new JsonFileDocs<T>(legacyPath);
+        if (_postgres is not null)
+        {
+            // Same one-time import as SQLite: a server moving off JSON files keeps its accounts.
+            var docs = new PostgresDocs<T>(_postgres, name, key);
+            if (File.Exists(legacyPath))
+            {
+                if (docs.Load().Count == 0 && legacy.Load() is { Count: > 0 } old) docs.Save(old);
+                File.Move(legacyPath, legacyPath + ".imported", overwrite: true);
+            }
+            return docs;
+        }
 #if SQLITE
         if (_sqlite)
         {

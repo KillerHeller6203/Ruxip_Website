@@ -29,6 +29,10 @@ public sealed class RateLimiter
         return updated.Count <= limit;
     }
 
+    /// <summary>True when <paramref name="key"/> is already over the limit, without counting this look.</summary>
+    public bool IsOver(string key, int limit, TimeSpan period) =>
+        _windows.TryGetValue(key, out var w) && DateTimeOffset.UtcNow - w.Start <= period && w.Count >= limit;
+
     /// <summary>Drops windows that have long since expired, so memory cannot creep.</summary>
     public void Sweep(TimeSpan olderThan)
     {

@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { inr, plans } from "@/lib/site";
+import { credits, inr, packs, plans, type Pack } from "@/lib/site";
 import { Spinner } from "@/components/sign-in-form";
 
 declare global {
@@ -21,34 +21,97 @@ function loadCheckout() {
   });
 }
 
+type Msg = { ok: boolean; text: string } | null;
+
+/**
+ * One checkout, for Pro or a credit pack: the server makes the order (and sets the price), Razorpay
+ * takes the payment, the server checks it. `done` is what to say once it's confirmed.
+ */
+async function checkout(body: object, description: string, done: string, say: (m: Msg) => void, after: () => void, closed: () => void) {
+  const res = await fetch("/api/billing/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const order = await res.json();
+  if (!res.ok) throw new Error(order.error);
+  if (!(await loadCheckout())) throw new Error("Couldn't load the payment window. Check your connection.");
+  const rzp = new window.Razorpay!({
+    key: order.keyId, order_id: order.orderId, amount: order.amount, currency: order.currency,
+    name: "Ruxip", description,
+    prefill: { email: order.email }, theme: { color: "#2cc995" },
+    handler: async (r: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+      const v = await fetch("/api/billing/verify", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }) });
+      const out = await v.json().catch(() => ({}));
+      say(v.ok ? { ok: true, text: done } : { ok: false, text: out.error ?? "We couldn't confirm the payment yet. If money left your account, it'll show up here within a few minutes." });
+      after();
+    },
+    modal: { ondismiss: closed },
+  });
+  rzp.on("payment.failed", () => say({ ok: false, text: "The payment didn't go through. Nothing was charged." }));
+  rzp.open();
+}
+
+function Status({ msg }: { msg: Msg }) {
+  return (
+    <AnimatePresence>
+      {msg && (
+        <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status"
+          className={`mt-5 rounded-xl border px-4 py-3 text-[13.5px] ${msg.ok ? "border-leaf/30 bg-leaf/[0.06] text-leaf" : "border-rose/30 bg-rose/[0.06] text-rose"}`}>{msg.text}</motion.p>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** Credit packs, bought once: for when the day's free credits aren't enough. */
+export function BuyCredits({ autoOpen }: { autoOpen: Pack["id"] | null }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+
+  async function buy(pack: Pack) {
+    setBusy(pack.id); setMsg(null);
+    try {
+      await checkout({ pack: pack.id }, `${pack.credits} credits`, `${pack.credits} credits added. They're used once your free credits for the day run out.`,
+        setMsg, () => router.refresh(), () => setBusy(null));
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message || "Something went wrong." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  useEffect(() => { const p = packs.find((x) => x.id === autoOpen); if (p) buy(p); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="card p-7">
+      <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+        <div>
+          <p className="text-[18px] font-semibold tracking-[-0.02em]">Add credits</p>
+          <p className="t-body mt-1">Pay once, no subscription. A simple request is about {credits.perSimpleRequest} credits.</p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {packs.map((p) => (
+            <button key={p.id} onClick={() => buy(p)} disabled={!!busy} className="btn btn-ghost min-w-[140px]">
+              {busy === p.id ? <Spinner /> : `${p.credits} · ${inr(p.price)}`}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Status msg={msg} />
+      <p className="mt-4 text-[12.5px] text-fg-3">Valid for a year. Pay with UPI, card or net banking through Razorpay.</p>
+    </div>
+  );
+}
+
 export function Upgrade({ pro, autoOpen }: { pro: boolean; autoOpen: "monthly" | "yearly" | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
   const plan = plans.find((p) => p.id === "pro")!;
 
   async function buy(period: "monthly" | "yearly") {
     setBusy(period); setMsg(null);
     try {
-      const res = await fetch("/api/billing/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ period }) });
-      const order = await res.json();
-      if (!res.ok) throw new Error(order.error);
-      if (!(await loadCheckout())) throw new Error("Couldn't load the payment window. Check your connection.");
-      const rzp = new window.Razorpay!({
-        key: order.keyId, order_id: order.orderId, amount: order.amount, currency: order.currency,
-        name: "Ruxip", description: period === "yearly" ? "Pro for 1 year" : "Pro for 1 month",
-        prefill: { email: order.email }, theme: { color: "#2cc995" },
-        handler: async (r: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-          const v = await fetch("/api/billing/verify", { method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }) });
-          const out = await v.json().catch(() => ({}));
-          setMsg(v.ok ? { ok: true, text: "Welcome to Pro. Your bigger allowance is active now." } : { ok: false, text: out.error ?? "We couldn't confirm the payment yet. If money left your account, it'll show up here within a few minutes." });
-          router.refresh();
-        },
-        modal: { ondismiss: () => setBusy(null) },
-      });
-      rzp.on("payment.failed", () => setMsg({ ok: false, text: "The payment didn't go through. Nothing was charged." }));
-      rzp.open();
+      await checkout({ period }, period === "yearly" ? "Pro for 1 year" : "Pro for 1 month",
+        `Welcome to Pro. Your ${credits.pro} credits a day are active now.`, setMsg, () => router.refresh(), () => setBusy(null));
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message || "Something went wrong." });
     } finally {
@@ -63,19 +126,14 @@ export function Upgrade({ pro, autoOpen }: { pro: boolean; autoOpen: "monthly" |
       <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
         <div>
           <p className="text-[18px] font-semibold tracking-[-0.02em]">{pro ? "Add more Pro time" : "Upgrade to Pro"}</p>
-          <p className="t-body mt-1">10× the daily allowance, faster replies at busy times, early features.</p>
+          <p className="t-body mt-1">{credits.pro} credits every day instead of {credits.free}, priority help and early features.</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <button onClick={() => buy("monthly")} disabled={!!busy} className="btn btn-ghost min-w-[150px]">{busy === "monthly" ? <Spinner /> : `${inr(plan.monthly)} · 1 month`}</button>
           <button onClick={() => buy("yearly")} disabled={!!busy} className="btn btn-leaf min-w-[170px]">{busy === "yearly" ? <Spinner /> : `${inr(plan.yearly)} · 1 year`}</button>
         </div>
       </div>
-      <AnimatePresence>
-        {msg && (
-          <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status"
-            className={`mt-5 rounded-xl border px-4 py-3 text-[13.5px] ${msg.ok ? "border-leaf/30 bg-leaf/[0.06] text-leaf" : "border-rose/30 bg-rose/[0.06] text-rose"}`}>{msg.text}</motion.p>
-        )}
-      </AnimatePresence>
+      <Status msg={msg} />
       <p className="mt-4 text-[12.5px] text-fg-3">Pay with UPI, card or net banking through Razorpay. No auto-renewal.</p>
     </div>
   );
@@ -93,6 +151,14 @@ export function AccountActions() {
     router.push("/"); router.refresh();
   }
 
+  async function signOutEverywhere() {
+    if (!window.confirm("Sign out on every PC and browser? Ruxip on each PC will ask you to sign in again.")) return;
+    setError("");
+    const res = await fetch("/api/auth/signout-everywhere", { method: "POST" });
+    if (!res.ok) { setError((await res.json().catch(() => ({}))).error ?? "That didn't work."); return; }
+    router.push("/"); router.refresh();
+  }
+
   async function del() {
     setBusy(true); setError("");
     const res = await fetch("/api/me", { method: "DELETE" });
@@ -102,7 +168,11 @@ export function AccountActions() {
 
   return (
     <div className="mt-12 flex flex-col gap-4 border-t border-line pt-8 sm:flex-row sm:items-center sm:justify-between">
-      <button onClick={signOut} className="btn btn-ghost w-fit">Sign out</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button onClick={signOut} className="btn btn-ghost w-fit">Sign out</button>
+        <button onClick={signOutEverywhere} className="btn btn-ghost w-fit">Sign out everywhere</button>
+        {error && !confirming && <p className="text-[13px] text-rose">{error}</p>}
+      </div>
       <button onClick={() => setConfirming(true)} className="text-[14px] text-rose/80 hover:text-rose w-fit">Delete account</button>
 
       <AnimatePresence>

@@ -1,20 +1,24 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/api";
-import { inr } from "@/lib/site";
-import { AccountActions, Upgrade } from "./account-client";
+import { inr, packs } from "@/lib/site";
+import { AccountActions, BuyCredits, Upgrade } from "./account-client";
 
 export const metadata: Metadata = { title: "Account", robots: { index: false } };
 
 const date = (s: string) => new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ upgrade?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ upgrade?: string; pack?: string }> }) {
   const me = await getMe();
-  const { upgrade } = await searchParams;
-  if (!me) redirect(`/signin?next=${encodeURIComponent(upgrade ? `/account?upgrade=${upgrade}` : "/account")}`);
+  const { upgrade, pack } = await searchParams;
+  const wanted = packs.find((p) => p.id === pack)?.id ?? null;
+  const back = upgrade ? `/account?upgrade=${upgrade}` : wanted ? `/account?pack=${wanted}` : "/account";
+  if (!me) redirect(`/signin?next=${encodeURIComponent(back)}`);
 
-  const pct = me.dailyLimit > 0 ? Math.min(100, Math.round((me.usedToday / me.dailyLimit) * 100)) : 0;
+  const used = Number(me.dailyCreditsUsed) || 0;
+  const pct = me.dailyCredits > 0 ? Math.min(100, Math.round((used / me.dailyCredits) * 100)) : 0;
   const pro = me.plan === "pro";
+  const bought = me.credits && me.credits !== "0";
 
   return (
     <section className="pt-32 pb-24 md:pt-40">
@@ -27,18 +31,19 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <div className={`card p-7 ${pro ? "beam" : ""}`}>
             <p className="t-eyebrow">Plan</p>
             <p className="mt-3 text-[32px] font-semibold tracking-[-0.03em]">{pro ? <span className="leaf-text">Pro</span> : "Free"}</p>
-            <p className="t-body mt-1">{pro && me.planUntil ? `Pro until ${date(me.planUntil)}. It won't renew by itself.` : "Everything Ruxip can do, with a daily allowance."}</p>
+            <p className="t-body mt-1">{pro && me.planUntil ? `Pro until ${date(me.planUntil)}. It won't renew by itself.` : `Everything Ruxip can do, with ${me.dailyCredits} free credits every day.`}</p>
           </div>
           <div className="card p-7">
             <p className="t-eyebrow">Today</p>
-            <p className="mt-3 text-[32px] font-semibold tracking-[-0.03em]">{pct}%</p>
-            <p className="t-body mt-1">of today's allowance used · resets at 5:30 am IST</p>
+            <p className="mt-3 text-[32px] font-semibold tracking-[-0.03em]">{me.dailyCreditsUsed} <span className="text-[18px] font-normal text-fg-3">of {me.dailyCredits} credits</span></p>
+            <p className="t-body mt-1">{bought ? `Then your ${me.credits} bought credits` : "Free credits come back at 5:30 am IST"}{bought && me.creditsExpireAt ? `, valid until ${date(me.creditsExpireAt)}` : ""}</p>
             <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/5">
               <div className="h-full rounded-full bg-gradient-to-r from-leaf-3 to-leaf" style={{ width: `${pct}%` }} />
             </div>
           </div>
         </div>
 
+        <div className="mt-4"><BuyCredits autoOpen={wanted} /></div>
         <div className="mt-4"><Upgrade pro={pro} autoOpen={upgrade === "yearly" || upgrade === "monthly" ? upgrade : null} /></div>
 
         {me.payments.length > 0 && (
@@ -49,7 +54,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                 {me.payments.map((p) => (
                   <tr key={p.id} className="border-t border-line">
                     <td className="px-7 py-3.5 text-fg-2">{date(p.date)}</td>
-                    <td className="px-7 py-3.5">Pro, {p.period === "yearly" ? "1 year" : "1 month"}</td>
+                    <td className="px-7 py-3.5">{p.period === "credits" ? `${p.credits ?? ""} credits` : `Pro, ${p.period === "yearly" ? "1 year" : "1 month"}`}</td>
                     <td className="px-7 py-3.5 text-right font-mono">{inr(p.amount)}</td>
                   </tr>
                 ))}
