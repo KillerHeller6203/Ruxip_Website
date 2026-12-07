@@ -7,7 +7,7 @@ import { Plus } from "./icons";
 export type QA = { q: string; a: string };
 
 export const faqs: QA[] = [
-  { q: "Does Ruxip need admin rights?", a: "No. It runs as you and only changes what your own account can change. Anything that would need an administrator (BitLocker, firewall rules, Windows Update) it explains and opens the right Settings page instead." },
+  { q: "Does Ruxip need admin rights?", a: "Not to install or for everyday use: it runs as you. A few tasks, like pausing Windows updates or making a restore point, need an administrator. For those Windows shows its usual prompt, and nothing happens unless you click Yes." },
   { q: "What gets sent to the AI?", a: "Your request and the results it needs to answer, for example the name of a setting or a list of file names. Passwords, Wi-Fi keys, clipboard history and anything that looks like a secret are shown on your screen only and never sent. Private messages you mark as private are never saved." },
   { q: "Can it break my PC?", a: "Every change is shown first and risky steps wait for your approval. Most changes have an Undo, screen changes revert by themselves unless you keep them, and deleted files go to the Recycle Bin. Ruxip can only touch the folders you allow." },
   { q: "Which Windows versions work?", a: "Windows 10 (version 1809 or later) and Windows 11, on 64-bit PCs. Some features, like reading notifications, need Windows 11." },

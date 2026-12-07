@@ -41,7 +41,7 @@ export function Hero() {
           <Link href="/#how" className="btn btn-ghost h-12 px-6 text-[15px]">See how it works</Link>
         </Reveal>
         <Reveal delay={0.55}>
-          <p className="mt-5 font-mono text-[12px] text-fg-3">Free · Windows 10 & 11 · No admin rights needed</p>
+          <p className="mt-5 font-mono text-[12px] text-fg-3">Free · Windows 10 & 11 · No admin needed to install</p>
         </Reveal>
 
         <Reveal delay={0.65} y={40} className="mt-16 w-full max-w-[760px]">

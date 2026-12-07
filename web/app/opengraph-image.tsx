@@ -37,7 +37,7 @@ export default function OpenGraphImage() {
         </div>
 
         <div style={{ display: "flex", gap: 14, fontSize: 22, color: "#71717a" }}>
-          <span>Free</span><span>·</span><span>Windows 10 and 11</span><span>·</span><span>No admin rights needed</span>
+          <span>Free</span><span>·</span><span>Windows 10 and 11</span><span>·</span><span>No admin needed to install</span>
         </div>
       </div>
     ),

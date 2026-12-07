@@ -28,7 +28,7 @@ export const site = {
     // go through one action, so those two aren't counted twice): 303. Shown as "300+".
     { value: "300", suffix: "+", label: "things it can do on your PC" },
     { value: "35", label: "languages, from Bengali to Swahili" },
-    { value: "0", label: "admin rights needed" },
+    { value: "4", suffix: " GB", label: "of RAM is enough. Works on older PCs too" },
   ],
 };
 

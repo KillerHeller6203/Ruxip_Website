@@ -3,11 +3,13 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import { Reveal, Spotlight } from "../motion";
-import { Arrow, Eye, History, Lock, Shield, Undo } from "../icons";
+import { Arrow, Check, Eye, History, Lock, Shield, Undo } from "../icons";
 
 const points = [
   { icon: Eye, title: "Nothing happens unseen", body: "Anything that changes your PC shows up as a plan first. You approve it, or you don't." },
-  { icon: Undo, title: "Undo for most changes", body: "Settings flip back, files come back, screen changes revert by themselves if you don't keep them." },
+  { icon: Undo, title: "Undo for most changes", body: "Settings flip back, files come back, and before big changes Ruxip can make a Windows restore point." },
+  { icon: Shield, title: "Money apps are off-limits", body: "Password managers, UPI and trading apps are never closed, changed or screenshotted. Add your own to the list." },
+  { icon: Check, title: "Checks it really worked", body: "After a change, Ruxip reads the setting back and marks it verified, so \"done\" means done." },
   { icon: Lock, title: "Secrets stay on screen", body: "Wi-Fi passwords, keys and password-looking lines are shown to you only and never sent to the AI." },
   { icon: History, title: "A log you can read", body: "Every action is recorded on your PC, encrypted for your Windows account. Delete it whenever you like." },
 ];
@@ -21,7 +23,7 @@ export function Safety() {
           <Reveal>
             <p className="t-eyebrow">Safety</p>
             <h2 className="t-h1 mt-4">An assistant that <span className="serif-accent leaf-text">asks first.</span></h2>
-            <p className="t-lead mt-5">Ruxip runs as you, with no admin rights and no hidden background tricks. It can only touch the folders you allow, and risky steps always wait for your yes.</p>
+            <p className="t-lead mt-5">Ruxip runs as you, with no hidden background tricks. When a task needs admin rights, Windows asks you first. It can only touch the folders you allow, and risky steps always wait for your yes.</p>
             <Link href="/safety" className="btn btn-ghost mt-8">How Ruxip keeps you safe <Arrow className="size-4" /></Link>
           </Reveal>
         </div>
