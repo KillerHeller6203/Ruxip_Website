@@ -57,8 +57,27 @@ public static class Credits
     public static int ToMilli(double microUsd, ServerOptions o) =>
         microUsd <= 0 ? 0 : (int)Math.Min(int.MaxValue, Math.Max(1, Math.Ceiling(microUsd * Milli / Math.Max(1, o.CreditMicroUsd))));
 
-    /// <summary>What a finished request costs in milli-credits.</summary>
-    public static int Charge(TokenUsage usage, ServerOptions o) => ToMilli(CostMicroUsd(usage, o), o);
+    /// <summary>
+    /// What a finished request costs a person, in milli-credits. Ruxip's tools and instructions are the
+    /// same for everyone and sit in one shared prompt cache, so whoever happens to send the first request
+    /// after the cache cools down must not pay for writing it (about 18 credits). Those tokens are always
+    /// billed at the cheap cache-read price; Ruxip absorbs the occasional write. Metrics keep the real cost.
+    /// </summary>
+    public static int Charge(TokenUsage usage, ServerOptions o)
+    {
+        var shared = Math.Min(usage.CacheWriteTokens, SharedPrefixTokens);
+        var fair = usage with
+        {
+            CacheWriteTokens = usage.CacheWriteTokens - shared,
+            CacheReadTokens = usage.CacheReadTokens + shared,
+        };
+        return ToMilli(CostMicroUsd(fair, o), o);
+    }
+
+    /// <summary>About how many tokens the shared, cached part of every prompt is: the tools plus the instructions.</summary>
+    public static readonly int SharedPrefixTokens =
+        (ToolDefinitions.SystemPrompt.Length
+         + ToolDefinitions.All.Sum(t => t.Name.Length + t.Description.Length + t.ParametersJson.Length)) / 4;
 
     /// <summary>
     /// What to hold before a request runs: its prompt as counted by PlanRelay.EstimateTokens, with

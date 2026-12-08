@@ -206,6 +206,17 @@ public sealed class PlanRelay(Lazy<ILlmProvider> provider)
         return null;
     }
 
+    /// <summary>
+    /// True when the last message is a step's result in which every action failed ("[FAILED]" lines and no
+    /// "[OK]" ones, as the app writes them). The call that tells the person so is not charged.
+    /// </summary>
+    public static bool OnlyFailuresCameBack(JsonElement request) =>
+        request.ValueKind == JsonValueKind.Object &&
+        request.TryGetProperty("messages", out var messages) && messages.ValueKind == JsonValueKind.Array &&
+        messages.GetArrayLength() > 0 && messages[messages.GetArrayLength() - 1] is { ValueKind: JsonValueKind.Object } last &&
+        Str(last, "role") == "tool" && Str(last, "text") is { } text &&
+        text.Contains("[FAILED]", StringComparison.Ordinal) && !text.Contains("[OK]", StringComparison.Ordinal);
+
     /// <summary>True when the last message is something the person typed, not a step's result coming back.</summary>
     public static bool IsNewRequest(JsonElement request) =>
         request.ValueKind == JsonValueKind.Object &&

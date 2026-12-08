@@ -44,6 +44,31 @@ public class CreditsTests
         Assert.True(estimate < 4 * typical);
     }
 
+    [Fact]
+    public void Writing_the_shared_cache_costs_the_same_as_reading_it()
+    {
+        // The first request after the cache cools down writes the shared tools and instructions.
+        var shared = Credits.SharedPrefixTokens;
+        var first = Credits.Charge(new TokenUsage(shared + 500, 300, "claude-sonnet-5-5", CacheWriteTokens: shared), O);
+        var later = Credits.Charge(new TokenUsage(shared + 500, 300, "claude-sonnet-5-5", CacheReadTokens: shared), O);
+        Assert.Equal(later, first);
+        Assert.True(first < 4_000, $"A simple first request cost {first / 1000.0:0.#} credits.");
+    }
+
+    [Theory]
+    [InlineData("tool", "[FAILED] Swap the mouse buttons — Windows didn't take the change", true)]
+    [InlineData("tool", "[OK] Open Mouse\n[FAILED] Swap the mouse buttons — no", false)]
+    [InlineData("tool", "[OK] Set volume to 30", false)]
+    [InlineData("user", "[FAILED] typed by the person", false)]
+    public void Only_a_reply_to_all_failed_steps_is_free(string role, string text, bool free)
+    {
+        var body = System.Text.Json.JsonSerializer.SerializeToElement(new
+        {
+            messages = new[] { new { role = "user", text = "hi" }, new { role, text } },
+        });
+        Assert.Equal(free, PlanRelay.OnlyFailuresCameBack(body));
+    }
+
     [Theory]
     [InlineData(0, "0")]
     [InlineData(500, "0.5")]

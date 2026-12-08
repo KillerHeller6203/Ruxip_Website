@@ -58,7 +58,10 @@ public static class PlanEndpoints
             try
             {
                 var result = await relay.CompleteAsync(body, ct);
-                var cost = Credits.Charge(result.Usage ?? new TokenUsage(result.EstimatedTokens, 0, model), o);
+                // Explaining that every step just failed is free: nobody should pay for "that didn't work".
+                var cost = PlanRelay.OnlyFailuresCameBack(body)
+                    ? 0
+                    : Credits.Charge(result.Usage ?? new TokenUsage(result.EstimatedTokens, 0, model), o);
                 var after = users.Settle(userId, hold, cost, limit, DateTimeOffset.UtcNow) ?? user;   // counted even past the limit
                 settled = true;
                 if (trialRequest) after = users.Update(userId, u => u.TrialRequests++) ?? after;
