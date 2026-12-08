@@ -25,7 +25,7 @@ const topics = [
 export default function HelpPage() {
   return (
     <>
-      <PageHeader eyebrow="Help centre" title="How can we help?" lead="Quick answers to common questions. Still stuck? Use Get help inside Ruxip, or email support.ruxip.app@gmail.com." />
+      <PageHeader eyebrow="Help centre" title="How can we help?" lead="Quick answers to common questions. Still stuck? Use Get help inside Ruxip, or email support@ruxip.site." />
       <section className="pb-24">
         <div className="container-x grid gap-14 lg:grid-cols-12">
           <aside className="lg:col-span-3">
@@ -48,7 +48,7 @@ export default function HelpPage() {
             </section>
             <Spotlight className="p-8">
               <h2 className="t-h3">Still need help?</h2>
-              <p className="t-body mt-2">Open Ruxip, click your name, then Get help. You can attach what went wrong and we'll reply by email. Or write to <a href="mailto:support.ruxip.app@gmail.com" className="text-leaf underline underline-offset-4">support.ruxip.app@gmail.com</a>.</p>
+              <p className="t-body mt-2">Open Ruxip, click your name, then Get help. You can attach what went wrong and we'll reply by email. Or write to <a href="mailto:support@ruxip.site" className="text-leaf underline underline-offset-4">support@ruxip.site</a>.</p>
             </Spotlight>
           </div>
         </div>

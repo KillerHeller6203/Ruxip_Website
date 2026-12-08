@@ -13,7 +13,7 @@ export const site = {
   // The Ruxip server (accounts, plans, the AI relay). The browser never calls it directly
   // for sign-in: /api/session does, so the token stays in an httpOnly cookie.
   apiUrl: process.env.RUXIP_API_URL ?? "http://localhost:5080",
-  supportEmail: "support.ruxip.app@gmail.com",
+  supportEmail: "support@ruxip.site",
   download: {
     version: process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0",
     // The newest RuxipSetup.exe from the public releases repo. "latest" means this link never
@@ -104,7 +104,7 @@ export const nav = [
 export const footer = [
   { title: "Product", links: [["Features", "/#features"], ["Pricing", "/pricing"], ["Download", "/download"], ["Changelog", "/changelog"]] },
   { title: "Trust", links: [["Safety", "/safety"], ["Privacy", "/privacy"], ["Terms", "/terms"]] },
-  { title: "Help", links: [["Help centre", "/help"], ["Contact", "mailto:support.ruxip.app@gmail.com"], ["Account", "/account"]] },
+  { title: "Help", links: [["Help centre", "/help"], ["Contact", "mailto:support@ruxip.site"], ["Account", "/account"]] },
 ] as const;
 
 export const inr = (n: number) =>
