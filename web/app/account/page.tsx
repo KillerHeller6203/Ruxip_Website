@@ -16,7 +16,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   if (!me) redirect(`/signin?next=${encodeURIComponent(back)}`);
 
   const used = Number(me.dailyCreditsUsed) || 0;
-  const pct = me.dailyCredits > 0 ? Math.min(100, Math.round((used / me.dailyCredits) * 100)) : 0;
+  const left = Math.max(0, Math.round((me.dailyCredits - used) * 10) / 10);
+  const pct = me.dailyCredits > 0 ? Math.min(100, Math.round((left / me.dailyCredits) * 100)) : 0;
   const pro = me.plan === "pro";
   const bought = me.credits && me.credits !== "0";
 
@@ -35,7 +36,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </div>
           <div className="card p-7">
             <p className="t-eyebrow">Today</p>
-            <p className="mt-3 text-[32px] font-semibold tracking-[-0.03em]">{me.dailyCreditsUsed} <span className="text-[18px] font-normal text-fg-3">of {me.dailyCredits} credits</span></p>
+            <p className="mt-3 text-[32px] font-semibold tracking-[-0.03em]">{left} <span className="text-[18px] font-normal text-fg-3">of {me.dailyCredits} credits left</span></p>
             <p className="t-body mt-1">{bought ? `Then your ${me.credits} bought credits` : "Free credits come back at 5:30 am IST"}{bought && me.creditsExpireAt ? `, valid until ${date(me.creditsExpireAt)}` : ""}</p>
             <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/5">
               <div className="h-full rounded-full bg-gradient-to-r from-leaf-3 to-leaf" style={{ width: `${pct}%` }} />
