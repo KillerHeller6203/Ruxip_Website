@@ -43,7 +43,7 @@ export default function PrivacyPage() {
             <p>Chats, the activity log and memory notes are stored in your Windows profile and encrypted with Windows' data protection for your account. You can delete them from Ruxip's Settings, or by uninstalling.</p>
 
             <h2>Your rights</h2>
-            <p>Under India's Digital Personal Data Protection Act and similar laws you can ask to see, correct or delete your data. Delete your account from the account page, or email <a href="mailto:privacy@ruxip.app">privacy@ruxip.app</a> and we'll reply within 30 days.</p>
+            <p>Under India's Digital Personal Data Protection Act and similar laws you can ask to see, correct or delete your data. Delete your account from the account page, or email <a href="mailto:support.ruxip.app@gmail.com">support.ruxip.app@gmail.com</a> and we'll reply within 30 days.</p>
 
             <h2>Keeping data</h2>
             <p>Account data is kept while you have an account and deleted within 30 days after you delete it. Payment records are kept as long as tax law requires.</p>
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
             <p>If we change this policy in a way that matters, we'll tell you in the app and by email before it takes effect.</p>
 
             <h2>Contact</h2>
-            <p>Questions about privacy: <a href="mailto:privacy@ruxip.app">privacy@ruxip.app</a>.</p>
+            <p>Questions about privacy: <a href="mailto:support.ruxip.app@gmail.com">support.ruxip.app@gmail.com</a>.</p>
           </article>
         </div>
       </section>
