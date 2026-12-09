@@ -1,129 +1,174 @@
-# Ruxip web
+<div align="center">
 
-The website and the server for Ruxip, kept apart from the desktop app.
+# Ruxip — Website & Server
+
+**The website and backend for [Ruxip](https://ruxip.site), an AI assistant that runs everyday tasks on your Windows PC from plain language.**
+
+[Website](https://ruxip.site) · [Download](https://ruxip.site/download) · [Pricing](https://ruxip.site/pricing) · [Help](https://ruxip.site/help)
+
+</div>
+
+---
+
+## Overview
+
+Ruxip turns requests like *"set the volume to 30"*, *"sort my Downloads folder by type"* or *"what does this error mean?"* into safe, approved actions on a Windows PC. This repository contains the two pieces that run in the cloud:
+
+| Part | What it does |
+|---|---|
+| **`web/`** — website | Marketing site, download page, pricing, help, privacy and terms, email sign-in, account page and checkout. |
+| **`server/`** — API server | Accounts and email-code sign-in, the AI relay with per-user credits, payments, support tickets, crash reports, release info and usage stats. |
+
+The desktop app lives in its own repository ([Ruxip](https://github.com/KillerHeller6203/Ruxip)); installers are published from [Ruxip-Releases](https://github.com/KillerHeller6203/Ruxip-Releases).
+
+## Architecture
+
+```
+ ┌──────────────────┐        ┌───────────────────────┐        ┌──────────────────┐
+ │  Ruxip desktop   │ HTTPS  │   Ruxip server        │ HTTPS  │  AI provider     │
+ │  app (Windows)   ├───────►│   ASP.NET Core 8      ├───────►│  (Anthropic,     │
+ └──────────────────┘        │                       │        │   OpenAI backup) │
+                             │  • sign-in & accounts │        └──────────────────┘
+ ┌──────────────────┐        │  • AI relay + credits │        ┌──────────────────┐
+ │  Website         │ server │  • payments & webhook ├───────►│  Razorpay        │
+ │  Next.js 16      ├───────►│  • support & stats    │        └──────────────────┘
+ │  (Vercel)        │ to     │                       │        ┌──────────────────┐
+ └──────────────────┘ server └───────────┬───────────┘        │  SMTP (sign-in   │
+                                         │                    │  codes)          │
+                                ┌────────▼─────────┐          └──────────────────┘
+                                │  PostgreSQL      │
+                                │  (Supabase)      │
+                                └──────────────────┘
+```
+
+- **The AI key never leaves the server.** The app sends a conversation; the server adds Ruxip's own instructions, calls the model, and charges the user's credits for what the call really cost.
+- **The server uses its own copy of the instructions and tools**, so a modified client can't turn the service into a general-purpose AI, and older apps pick up improved instructions automatically.
+- **Credits are reserved before each AI call** and settled afterwards, so parallel requests can't overspend.
+
+## Features
+
+**Website**
+- Home, download, pricing, safety, changelog, help, privacy and terms pages
+- Passwordless sign-in with a one-time email code, shared with the desktop app
+- Account page: today's credits, bought credits, plan status and payment history
+- Checkout for credit packs and Pro (UPI, cards and net banking)
+- SEO: sitemap, robots, Open Graph and Twitter cards
+
+**Server**
+- Email-code sign-in with signed tokens; free trial requests before sign-up
+- AI relay with prompt caching, provider fallback and a cheaper model for simple commands
+- Credit accounting based on real token usage, with daily free credits and Pro allowances
+- Razorpay orders and a verified, idempotent payment webhook
+- Support tickets, crash reports, an admin stats page and the latest-release endpoint
+- Storage in PostgreSQL, SQLite or JSON files, with row-level security on Supabase
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Website | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Motion |
+| Server | .NET 8, ASP.NET Core minimal APIs |
+| Database | PostgreSQL (Supabase) · SQLite · JSON files |
+| AI | Anthropic Claude (primary), OpenAI (optional fallback) |
+| Payments | Razorpay |
+| Email | Any SMTP provider |
+| Hosting | Vercel (website), Render (server, Docker) |
+| CI | GitHub Actions |
+
+## Repository layout
 
 ```
 ruxip-web/
-  web/      the website (Next.js): home, download, pricing, safety, changelog, help,
-            privacy, terms, sign-in, account and Pro checkout
-  server/   the Ruxip server (ASP.NET): accounts and email-code sign-in, the AI relay with
-            daily allowances, Pro payments through Razorpay, support tickets, crash reports
+├── web/                     Next.js website
+│   ├── app/                 pages and API routes (sign-in, billing, account)
+│   ├── components/          UI components
+│   └── lib/                 site config, prices, helpers
+├── server/
+│   ├── Ruxip.Server/        ASP.NET Core API
+│   └── Ruxip.Server.Tests/  xUnit tests
+├── docs/OPERATIONS.md       configuration, payments, credits, database and deployment details
+└── .github/workflows/       CI
 ```
 
-The server reuses the AI code from the app, so it expects the app repo next to this one:
+## Getting started
+
+### Prerequisites
+
+- [.NET 8 SDK](https://dotnet.microsoft.com/download)
+- [Node.js 20+](https://nodejs.org)
+- The app repository cloned **next to** this one (the server reuses its AI code):
 
 ```
 Projects/
-  ai-windows-helper/   the desktop app
-  ruxip-web/           this repo
+├── ai-windows-helper/   desktop app (Ruxip)
+└── ruxip-web/           this repository
 ```
 
-(Somewhere else? Build the server with `-p:RuxipCoreProject=path\to\AiWindowsHelper.Core.csproj`.)
+### Run the server (port 5080)
 
-## Run it locally
+Without email configured, sign-in codes are printed to the console.
 
-Server (port 5080). Without email set up, sign-in codes are printed in its window:
-
-```
+```bash
 cd server/Ruxip.Server
-dotnet user-secrets set "Server:WebsiteSecret" "pick-a-long-random-string"
+dotnet user-secrets set "Server:WebsiteSecret" "a-long-random-string"
+dotnet user-secrets set "Server:AnthropicApiKey" "sk-ant-..."
 dotnet run --urls http://localhost:5080
 ```
 
-Website (port 3000):
+### Run the website (port 3000)
 
-```
+```bash
 cd web
-copy .env.example .env.local     (then put the same secret in RUXIP_SITE_SECRET)
+cp .env.example .env.local    # set RUXIP_SITE_SECRET to the same secret as the server
 npm install
 npm run dev
 ```
 
-To make the app's **Sign in** open the website, set `Server:WebsiteUrl` to `http://localhost:3000`.
+## Configuration
 
-## Payments (Razorpay)
+Settings are read from `appsettings.json`, user secrets and environment variables (`Section__Key`, e.g. `Server__Database`). Never commit real secrets.
 
-1. Create a Razorpay account and get **test** keys (Settings → API keys).
-2. `dotnet user-secrets set "Billing:KeyId" "rzp_test_..."` and `"Billing:KeySecret" "..."`.
-3. Add a webhook in Razorpay pointing to `https://<server>/v1/billing/webhook` for
-   `payment.captured` and `order.paid`, and set `Billing:WebhookSecret` to its secret.
-4. Prices are in `server/Ruxip.Server/appsettings.json` (paise) and shown from `web/lib/site.ts`
-   (rupees). Keep them the same — the server's price is the one that's charged.
+| Setting | Purpose |
+|---|---|
+| `Server__AnthropicApiKey` | AI provider key (server only) |
+| `Server__WebsiteSecret` | Shared secret between website and server |
+| `Server__SigningKey` | Key for sign-in tokens; set it so restarts don't sign everyone out |
+| `Server__Database`, `Server__PostgresUrl` | Storage (`postgres`, `sqlite` or `json`) |
+| `Email__Host`, `Email__Port`, `Email__Username`, `Email__Password`, `Email__FromAddress` | SMTP for sign-in codes |
+| `Billing__KeyId`, `Billing__KeySecret`, `Billing__WebhookSecret` | Razorpay |
+| `Download__Version`, `Download__Sha256` | Latest installer the app offers as an update |
+| `Support__AdminKey` | Unlocks `/admin/support` and `/admin/stats` |
 
-Pro is paid for a month or a year at a time and doesn't renew automatically.
+**Website (`web/.env.local` or Vercel):** `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_APP_VERSION`, `RUXIP_API_URL`, `RUXIP_SITE_SECRET`.
 
-## Credits, free tries and the numbers page
+See **[docs/OPERATIONS.md](docs/OPERATIONS.md)** for payments, credits, database setup and the go-live checklist.
 
-- **Credits.** Every request is charged in credits for what it really cost: new prompt tokens, cached
-  ones (Ruxip's instructions are marked for Anthropic's prompt cache), reply tokens and pictures, each
-  at its model's price (`Server:Pricing`). One credit is `Server:CreditMicroUsd` of AI cost ($0.005).
-  Each account gets `Server:DailyCredits` a day (Pro: `Server:ProDailyCredits`), used first; then
-  bought credits (`Billing:Packs`, valid a year). **Check `Server:Pricing` against the providers'
-  price pages**: it decides what a credit buys and what free users can cost you.
-- **Profit.** A credit costs about ₹0.48 of AI (at ₹95 to the dollar), so the packs sell credits at
-  ₹1.11–1.41 each. Even if every credit is used, after Razorpay's 2.36% and 18% GST each pack keeps
-  roughly half its price (small 59%, medium 54%, large 48%), and Pro monthly at 20 a day keeps 31%.
-  A free user costs at most about ₹71 a month. If you change a price, a pack size or the daily
-  credits, keep each pack at 1.8× its AI cost or more and Pro above its cost at full use;
-  `PricingProfitTests` checks this.
-- **Free tries.** A new PC can make `Server:TrialRequests` requests (5) before signing up
-  (`POST /v1/auth/trial`), limited to `Server:TrialsPerIpPerDay` new trials per address.
-- **Numbers.** `/admin/stats` (same key as `/admin/support`): requests, AI cost, cost per active user,
-  trials → sign-ups, sales, and, from apps whose users agreed, how much was done without the AI and
-  which actions fail most.
+## Testing
 
-## Tests
-
-```
-cd web && npm test            # website helpers (prices, changelog, errors)
-cd server && dotnet test      # server (includes the SQLite database tests)
+```bash
+cd server && dotnet test Ruxip.Server.Tests   # server
+cd web && npm test                            # website helpers
 ```
 
-GitHub Actions runs both on every push (`.github/workflows/ci.yml`). The server job also checks
-out the app repo for Core; if that repo is private, add a repository secret `APP_REPO_TOKEN`.
+CI runs both on every push.
 
-## Database
+## Deployment
 
-By default users, orders and tickets live in JSON files. Set `Server:Database` to `sqlite` to keep
-them in one database file (`data/ruxip.db`) instead. The first start copies what's in the old files.
+- **Website:** Vercel, with `web` as the root directory.
+- **Server:** Docker (`server/Dockerfile.render`) on Render or any .NET 8 host, with PostgreSQL and HTTPS. Build from the folder that holds both repositories.
 
-**On a host whose disk doesn't last (Render's free plan wipes it on every deploy and sleep), use
-Postgres:**
+## Security
 
-1. Make a free Postgres database (Neon or Supabase; Render's own free Postgres is deleted after a
-   while) and copy its URL (`postgres://user:password@host/db?sslmode=require`).
-2. On the server host set `Server__Database=postgres` and `Server__PostgresUrl=<that URL>`.
-3. Set `Server__SigningKey` to the output of `openssl rand -base64 64`. Without it the signing key
-   lives on the wiped disk and every restart signs everyone out.
+- Secrets live only in environment variables or user secrets, never in the repository.
+- The AI key, payment keys and signing key stay on the server.
+- Payments are confirmed by a signed Razorpay webhook, not by the browser.
 
-**With Supabase:**
+Found a security issue? Please email **support@ruxip.site** instead of opening a public issue.
 
-- In the project, click **Connect** and copy the **Session pooler** string (port 5432,
-  `postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres`).
-  Not the direct one: that is IPv6 only, and hosts like Render can't reach it.
-  Not the transaction pooler (6543) either: the server keeps a few long connections, which is
-  what session mode is for. The server caps itself at 10 connections on Supabase's pooler.
-- Pick the region nearest your server (Mumbai, `ap-south-1`, for India).
-- The server turns on row level security for each of its tables and takes back the `anon`,
-  `authenticated` and `service_role` grants, so Supabase's public Data API can't read or change
-  accounts. The server's own login (the table owner) is not affected. You don't use the Data API,
-  so you can also switch it off: Project Settings → Data API.
-- The free plan pauses a project after a week with little database use (a live server keeps it
-  busy) and has no automatic backups. Until you move to Pro, back up yourself now and then:
-  `pg_dump "<session pooler URL>" -t 'ruxip_*' > ruxip-backup.sql`.
+## License
 
-Each store is a `ruxip_<name>` table of (key, json), made on first start. Only rows that changed are
-written. One server instance at a time: records are cached in memory.
+Copyright © 2026 Sounak Dutta. **All rights reserved.** This is proprietary software: see [LICENSE](LICENSE). No permission is granted to copy, modify, distribute or run this code without written consent.
 
-## Deploy
+## Contact
 
-`server/Dockerfile` builds the server (see the top of the file for the commands; run them from the
-folder that holds both repos). Keep `/data` on a volume. The website deploys as a normal Next.js app.
-
-## Before going live
-
-- Real email (SMTP) for sign-in codes — the server refuses to start in Production without it.
-- Switch `Server:Database` to `postgres` (or `sqlite` on a persistent disk, and back up `data/ruxip.db`),
-  and set `Server:SigningKey`.
-- Have a lawyer read `web/app/privacy` and `web/app/terms`; set the refund policy you want.
-- Host: the website on Vercel (or any Node host), the server on any .NET 8 host, both on HTTPS.
+**Sounak Dutta** · [support@ruxip.site](mailto:support@ruxip.site) · [ruxip.site](https://ruxip.site)
