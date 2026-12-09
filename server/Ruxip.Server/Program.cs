@@ -66,6 +66,7 @@ else
 // Lazy on purpose: see the remarks on PlanRelay. Constructing this at injection
 // time turns a missing API key into a 500 on every request, auth check included.
 builder.Services.AddSingleton(_ => new Lazy<ILlmProvider>(() => LlmChain.Build(options)));
+builder.Services.AddSingleton(_ => new SimpleLlm(new Lazy<ILlmProvider?>(() => LlmChain.BuildSimple(options))));
 
 builder.Services.AddSingleton<PlanRelay>();
 

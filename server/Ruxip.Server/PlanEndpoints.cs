@@ -57,7 +57,7 @@ public static class PlanEndpoints
             var settled = false;
             try
             {
-                var result = await relay.CompleteAsync(body, ct);
+                var result = await relay.CompleteAsync(body, ct, preferSimple: PlanRelay.IsSimpleRequest(body));
                 // Explaining that every step just failed is free: nobody should pay for "that didn't work".
                 var cost = PlanRelay.OnlyFailuresCameBack(body)
                     ? 0

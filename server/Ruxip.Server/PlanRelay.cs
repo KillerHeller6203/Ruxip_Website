@@ -23,7 +23,7 @@ namespace Ruxip.Server;
 /// unauthenticated ones, died with a 500 before the auth check ran. A configuration
 /// problem on our side must not look like a client error, and must never pre-empt auth.
 /// </remarks>
-public sealed class PlanRelay(Lazy<ILlmProvider> provider)
+public sealed class PlanRelay(Lazy<ILlmProvider> provider, SimpleLlm? simple = null)
 {
     /// <summary>Biggest /v1/plan body accepted (a chat plus one screenshot fits well inside).</summary>
     public const long MaxBodyBytes = 8 * 1024 * 1024;
@@ -85,13 +85,14 @@ public sealed class PlanRelay(Lazy<ILlmProvider> provider)
     /// <summary>EstimatedTokens is the provider's real count when it gave one, otherwise a rough guess.</summary>
     public sealed record Result(string? Text, ToolCall? Call, int EstimatedTokens, TokenUsage? Usage = null);
 
-    public async Task<Result> CompleteAsync(JsonElement request, CancellationToken ct)
+    public async Task<Result> CompleteAsync(JsonElement request, CancellationToken ct, bool preferSimple = false)
     {
         var conversation = ParseMessages(request);
         if (conversation.Count == 0)
             throw new ArgumentException("The request contained no messages.");
 
-        var response = await provider.Value.CompleteAsync(conversation, ct);
+        var llm = preferSimple && simple?.Provider.Value is { } cheap ? cheap : provider.Value;
+        var response = await llm.CompleteAsync(conversation, ct);
 
         return new Result(
             response.AssistantMessage.Text,
@@ -216,6 +217,39 @@ public sealed class PlanRelay(Lazy<ILlmProvider> provider)
         messages.GetArrayLength() > 0 && messages[messages.GetArrayLength() - 1] is { ValueKind: JsonValueKind.Object } last &&
         Str(last, "role") == "tool" && Str(last, "text") is { } text &&
         text.Contains("[FAILED]", StringComparison.Ordinal) && !text.Contains("[OK]", StringComparison.Ordinal);
+
+    /// <summary>
+    /// True when what the person last typed is a short, clear command that the cheaper model handles
+    /// well: no picture, no question or problem to work out, no file hunting or scheduling. Every
+    /// call for that request (planning, then answering) uses the same model.
+    /// </summary>
+    public static bool IsSimpleRequest(JsonElement request)
+    {
+        if (request.ValueKind != JsonValueKind.Object ||
+            !request.TryGetProperty("messages", out var messages) || messages.ValueKind != JsonValueKind.Array)
+            return false;
+
+        JsonElement? typed = null;
+        foreach (var m in messages.EnumerateArray())
+        {
+            if (m.ValueKind != JsonValueKind.Object) continue;
+            var role = Str(m, "role") ?? "user";
+            if (role == "system" && (Str(m, "text") ?? "").StartsWith(TranslatorHead, StringComparison.Ordinal)) return false;
+            if (role == "user") typed = m;
+        }
+        if (typed is not { } last) return false;
+        if (last.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array && images.GetArrayLength() > 0)
+            return false;
+
+        var text = (Str(last, "text") ?? "").Trim();
+        return text.Length is > 0 and <= 80 && !NotSimple.IsMatch(text);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex NotSimple = new(
+        @"\?|\b(why|how|what|which|who|when|where|explain|fix|error|problem|issue|wrong|slow|crash|stuck|broken|help|" +
+        @"not working|doesn'?t|didn'?t|isn'?t|won'?t|can'?t|cannot|find|search|look for|delete|remove|clean|uninstall|" +
+        @"move|copy|rename|schedule|every|remind|at \d|screen|read|virus|password|script|powershell)\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
     /// <summary>True when the last message is something the person typed, not a step's result coming back.</summary>
     public static bool IsNewRequest(JsonElement request) =>

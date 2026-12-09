@@ -99,6 +99,13 @@ public sealed class ServerOptions
 
     public string AnthropicApiKey { get; set; } = "";
     public string AnthropicModel { get; set; } = "claude-sonnet-5-5";
+
+    /// <summary>
+    /// A cheaper Claude model for short, clear commands ("set volume to 30", "open spotify"): about a
+    /// third of the price. Questions, problems, pictures and long requests still use AnthropicModel,
+    /// and if this one fails the main one answers. Blank turns it off (Server__SimpleModel=).
+    /// </summary>
+    public string SimpleModel { get; set; } = "claude-haiku-5-5";
     public string OpenAiApiKey { get; set; } = "";
     public string OpenAiModel { get; set; } = "gpt-4o-mini";
 

@@ -40,4 +40,18 @@ public static class LlmChain
             throw new LlmUnavailableException("server", "no AI provider has an API key");
         return providers.Count == 1 ? providers[0] : new FallbackLlmProvider(providers);
     }
+
+    /// <summary>
+    /// The cheaper model for simple commands, with the usual chain behind it if it fails. Null when
+    /// it's turned off, or the main provider isn't Anthropic or has no key.
+    /// </summary>
+    public static ILlmProvider? BuildSimple(ServerOptions o)
+    {
+        if (string.IsNullOrWhiteSpace(o.SimpleModel) || Normalise(o.Provider) != "anthropic" || !HasKey(o, "anthropic"))
+            return null;
+        return new FallbackLlmProvider([new AnthropicProvider(o.AnthropicApiKey, o.SimpleModel.Trim()), Build(o)]);
+    }
 }
+
+/// <summary>The cheaper model for simple commands (LlmChain.BuildSimple), built on first use; its value may be null.</summary>
+public sealed record SimpleLlm(Lazy<ILlmProvider?> Provider);
