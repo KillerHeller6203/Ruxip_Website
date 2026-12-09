@@ -49,6 +49,11 @@ public static class PlanEndpoints
 
             var model = PrimaryModel(o);
             var estimate = Credits.Estimate(PlanRelay.EstimateTokens(body), model, o);
+            // A long answer to read (a disk-usage list, say) can be estimated above what is left even though
+            // the person still has credits. Hold what they have instead of refusing: the real cost is settled
+            // afterwards, and any overrun stays counted on the day.
+            var available = (limit > 0 ? Math.Max(0, limit - user.UsedToday) : int.MaxValue / 2) + user.CreditsLeft(now);
+            if (estimate > available && available >= Credits.Milli) estimate = (int)available;
             if (users.TryHold(userId, estimate, limit, now) is not { } hold)
                 return Error(402, user.CreditsLeft(now) > 0 || limit - user.UsedToday > 0
                     ? "This conversation is too long for the credits you have left. Start a new chat, or add credits."
@@ -98,6 +103,13 @@ public static class PlanEndpoints
             {
                 log.LogWarning(ex, "Upstream provider error");
                 return Error(503, "The assistant is busy. Try again in a moment.");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Anything else would reach the app as a bare 500. Log what it was (type, message, stack) so the
+                // Render logs show the cause, and tell the app to try again; the hold is returned below.
+                log.LogError(ex, "Plan request failed unexpectedly ({Type})", ex.GetType().Name);
+                return Error(500, "Something went wrong on our side. Try again in a moment.");
             }
             finally
             {

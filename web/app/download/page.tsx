@@ -8,6 +8,9 @@ import { DownloadButton } from "./download-button";
 
 export const metadata: Metadata = { title: "Download", description: "Download Ruxip for Windows 10 and 11." };
 
+// The installer's SHA256, set as NEXT_PUBLIC_DOWNLOAD_SHA256 when a version is published. Shown only when set.
+const sha256 = process.env.NEXT_PUBLIC_DOWNLOAD_SHA256?.trim().toLowerCase() || "";
+
 const steps = [
   ["Run the installer", "Open RuxipSetup.exe. It installs for your account only, with no admin prompt."],
   ["Choose your folders", "Pick which folders Ruxip may work in. You can change this any time in Settings."],
@@ -27,6 +30,12 @@ export default function DownloadPage() {
               <div>
                 <h2 className="t-h2">Ruxip for Windows</h2>
                 <p className="mt-2 font-mono text-[13px] text-fg-3">Version {site.download.version} · {site.download.size} · 64-bit</p>
+                {sha256 && (
+                  <p className="mx-auto mt-3 max-w-md break-all font-mono text-[11.5px] text-fg-3">
+                    SHA256 {sha256}
+                    <span className="mt-1 block text-fg-3/80">Check it in PowerShell: Get-FileHash RuxipSetup.exe</span>
+                  </p>
+                )}
               </div>
               <DownloadButton url={site.download.url} />
               <ul className="mx-auto grid w-full max-w-sm gap-2.5 text-left">
