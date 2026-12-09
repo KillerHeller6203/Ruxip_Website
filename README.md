@@ -26,8 +26,8 @@ The desktop app lives in its own repository ([Ruxip](https://github.com/KillerHe
 ```
  ┌──────────────────┐        ┌───────────────────────┐        ┌──────────────────┐
  │  Ruxip desktop   │ HTTPS  │   Ruxip server        │ HTTPS  │  AI provider     │
- │  app (Windows)   ├───────►│   ASP.NET Core 8      ├───────►│  (Anthropic,     │
- └──────────────────┘        │                       │        │   OpenAI backup) │
+ │  app (Windows)   ├───────►│   ASP.NET Core 8      ├───────►│                  │
+ └──────────────────┘        │                       │        │                  │
                              │  • sign-in & accounts │        └──────────────────┘
  ┌──────────────────┐        │  • AI relay + credits │        ┌──────────────────┐
  │  Website         │ server │  • payments & webhook ├───────►│  Razorpay        │
@@ -69,7 +69,7 @@ The desktop app lives in its own repository ([Ruxip](https://github.com/KillerHe
 | Website | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Motion |
 | Server | .NET 8, ASP.NET Core minimal APIs |
 | Database | PostgreSQL (Supabase) · SQLite · JSON files |
-| AI | Anthropic Claude (primary), OpenAI (optional fallback) |
+| AI | Hosted large language model, with an optional backup provider |
 | Payments | Razorpay |
 | Email | Any SMTP provider |
 | Hosting | Vercel (website), Render (server, Docker) |
@@ -111,7 +111,6 @@ Without email configured, sign-in codes are printed to the console.
 ```bash
 cd server/Ruxip.Server
 dotnet user-secrets set "Server:WebsiteSecret" "a-long-random-string"
-dotnet user-secrets set "Server:AnthropicApiKey" "sk-ant-..."
 dotnet run --urls http://localhost:5080
 ```
 
@@ -130,7 +129,6 @@ Settings are read from `appsettings.json`, user secrets and environment variable
 
 | Setting | Purpose |
 |---|---|
-| `Server__AnthropicApiKey` | AI provider key (server only) |
 | `Server__WebsiteSecret` | Shared secret between website and server |
 | `Server__SigningKey` | Key for sign-in tokens; set it so restarts don't sign everyone out |
 | `Server__Database`, `Server__PostgresUrl` | Storage (`postgres`, `sqlite` or `json`) |
