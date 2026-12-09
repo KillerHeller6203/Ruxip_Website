@@ -305,6 +305,40 @@ public sealed class PlanRelay(Lazy<ILlmProvider> provider, SimpleLlm? simple = n
         return chars / 4 + images * 1_500;
     }
 
+    /// <summary>What a person gets, at no cost, when they ask Ruxip for something that has nothing to do with their PC.</summary>
+    public const string OffTopicReply =
+        "I'm built to help with your Windows PC, so I can't write that. I can change settings, find and tidy files, " +
+        "check why the PC is slow, and fix problems. Try something like \"why is my PC slow?\" or \"clean up my Downloads\".";
+
+    /// <summary>
+    /// True when what the person just typed is plainly a general-chat request (a poem, a story, an
+    /// essay, a joke, lyrics, homework) and says nothing about files or the PC. These are answered
+    /// with <see cref="OffTopicReply"/> before any AI call, so nobody can use the free credits as a
+    /// free chatbot and nothing is charged. The prompt tells the AI the same, but a prompt is only a
+    /// request; this check is the guarantee for the clear cases.
+    /// </summary>
+    public static bool IsOffTopic(JsonElement request)
+    {
+        if (!IsNewRequest(request)) return false;
+        var messages = request.GetProperty("messages");
+        var last = messages[messages.GetArrayLength() - 1];
+        if (last.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array && images.GetArrayLength() > 0)
+            return false;
+
+        var text = (Str(last, "text") ?? "").Trim();
+        if (text.Length == 0 || text.Length > 400) return false;
+        return OffTopic.IsMatch(text) && !PcWords.IsMatch(text);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex OffTopic = new(
+        @"\b(write|compose|make up|create|tell|give)\b.{0,40}\b(poem|poetry|story|stories|essay|song|lyrics|joke|jokes|haiku|limerick|rap|riddle|speech|sonnet)\b|" +
+        @"\bhomework\b|\b(do|solve|finish) my (assignment|homework|exam|quiz)\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static readonly System.Text.RegularExpressions.Regex PcWords = new(
+        @"\b(file|files|folder|folders|notepad|document|documents|desktop|downloads|clipboard|save|saved|text file|txt|pc|computer|windows|laptop|screen|wallpaper)\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
     private static string? Str(JsonElement el, string name) =>
         el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }

@@ -38,6 +38,11 @@ public static class PlanEndpoints
             try { body = await JsonSerializer.DeserializeAsync<JsonElement>(req.Body, cancellationToken: ct); }
             catch (JsonException) { return Error(400, "The request was not valid JSON."); }
 
+            // A plain general-chat request (poem, story, homework) is not what Ruxip is for: answer it with a
+            // fixed message, free, without calling the AI.
+            if (PlanRelay.IsOffTopic(body))
+                return Results.Json(new System.Text.Json.Nodes.JsonObject { ["text"] = PlanRelay.OffTopicReply, ["toolCall"] = null });
+
             // The provider bills before we learn the real cost, so an estimate is set aside first (daily
             // credits, then bought ones), in one step with the check so parallel requests can't all slip
             // through, and swapped for the real cost afterwards. A request that can't fit is refused.
