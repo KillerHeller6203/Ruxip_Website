@@ -1,5 +1,9 @@
 Copyright (c) 2026 Sounak Dutta. All rights reserved.
 
+Exception: the website in the web/ folder is open source under the MIT License
+(see web/LICENSE). Everything else in this repository, including the server in
+server/, is covered by the terms below.
+
 This repository and everything in it, including the source code, designs, text,
 images, and the Ruxip name and logo, are the property of Sounak Dutta.
 

@@ -165,7 +165,10 @@ Found a security issue? Please email **support@ruxip.site** instead of opening a
 
 ## License
 
-Copyright © 2026 Sounak Dutta. **All rights reserved.** This is proprietary software: see [LICENSE](LICENSE). No permission is granted to copy, modify, distribute or run this code without written consent.
+- **Website (`web/`):** open source under the [MIT License](web/LICENSE). You're welcome to learn from it and reuse it.
+- **Server (`server/`) and everything else:** copyright © 2026 Sounak Dutta, **all rights reserved**. See [LICENSE](LICENSE).
+
+The Ruxip name and logo are not covered by the MIT License: please don't use them for your own product.
 
 ## Contact
 
