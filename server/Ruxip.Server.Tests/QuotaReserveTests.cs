@@ -65,10 +65,12 @@ public class QuotaReserveTests : IDisposable
     [Fact]
     public void A_hold_from_yesterday_is_not_taken_off_today()
     {
+        // RecordUsage uses the real clock, so this test must too (a fixed date breaks it the next day).
         var (users, id) = NewUser();
-        var hold = users.TryHold(id, 5_000, 10_000, Now.AddDays(-1))!;
+        var now = DateTimeOffset.UtcNow;
+        var hold = users.TryHold(id, 5_000, 10_000, now.AddDays(-1))!;
         users.RecordUsage(id, 3_000);   // today
-        Assert.Equal(3_800, users.Settle(id, hold, 800, 10_000, Now.AddHours(1))!.UsedToday);
+        Assert.Equal(3_800, users.Settle(id, hold, 800, 10_000, now)!.UsedToday);
     }
 
     [Fact]
